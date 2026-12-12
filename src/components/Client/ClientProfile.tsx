@@ -29,45 +29,45 @@ export const ClientProfile: React.FC = () => {
     .sort((a, b) => new Date(b.class_sessions!.start_time).getTime() - new Date(a.class_sessions!.start_time).getTime());
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-xl font-bold">Perfil</h1>
+    <div className="flex flex-col gap-gutter-lg">
+      <h1 className="font-headline text-headline-lg text-on-surface">Perfil</h1>
 
-      <div className="bg-[#141414] border border-neutral-800 rounded-2xl p-5 flex items-center gap-4">
+      <div className="bg-surface border border-outline-variant rounded-md p-gutter-lg flex items-center gap-gutter-md">
         {profile?.avatar_url ? (
           <img src={profile.avatar_url} alt="" className="w-14 h-14 rounded-full object-cover" />
         ) : (
-          <div className="w-14 h-14 rounded-full bg-emerald-600 flex items-center justify-center text-lg font-bold">
+          <div className="w-14 h-14 rounded-full bg-primary text-on-primary flex items-center justify-center font-headline text-headline-md">
             {(profile?.full_name || profile?.email || '?').charAt(0).toUpperCase()}
           </div>
         )}
         <div className="flex-1 min-w-0">
-          <p className="font-bold truncate">{profile?.full_name || 'Sin nombre'}</p>
-          <p className="text-xs text-neutral-500 truncate">{profile?.email}</p>
-          {profile?.phone && <p className="text-xs text-neutral-500">{profile.phone}</p>}
+          <p className="font-title text-title-md text-on-surface truncate">{profile?.full_name || 'Sin nombre'}</p>
+          <p className="font-body text-body-md text-on-surface-variant truncate">{profile?.email}</p>
+          {profile?.phone && <p className="font-body text-body-md text-on-surface-variant">{profile.phone}</p>}
         </div>
-        <button onClick={() => setEditing(true)} className="p-2 rounded-xl bg-[#222222] hover:bg-[#2a2a2a]">
-          <Pencil className="w-4 h-4" />
+        <button onClick={() => setEditing(true)} className="p-2 rounded bg-surface border border-outline-variant hover:bg-surface-container-low">
+          <Pencil className="w-4 h-4 text-on-surface" />
         </button>
       </div>
 
       {membership && (
-        <div className="bg-[#141414] border border-neutral-800 rounded-2xl p-5">
-          <p className="text-xs text-neutral-500 font-medium mb-1">Membresía</p>
-          <p className="font-bold">{membership.plan_name}</p>
-          <p className="text-xs text-neutral-500 mt-1 capitalize">{membership.status}</p>
+        <div className="bg-surface border border-outline-variant rounded-md p-gutter-lg">
+          <p className="font-label text-label-sm text-on-surface-variant mb-1">Cuota mensual</p>
+          <p className="font-title text-title-md text-on-surface">{membership.plan_name}</p>
+          <p className="font-body text-body-md text-on-surface-variant mt-1 capitalize">{membership.status}</p>
         </div>
       )}
 
       <div>
-        <p className="text-xs text-neutral-500 font-medium mb-2">Historial de clases</p>
-        <div className="space-y-2">
-          {pastBookings.length === 0 && <p className="text-xs text-neutral-600">Todavía no reservaste ninguna clase.</p>}
+        <p className="font-label text-label-sm text-on-surface-variant mb-gutter-sm">Historial de clases</p>
+        <div className="flex flex-col gap-gutter-sm">
+          {pastBookings.length === 0 && <p className="font-body text-body-md text-on-surface-variant">Todavía no reservaste ninguna clase.</p>}
           {pastBookings.slice(0, 10).map((b) => (
-            <div key={b.id} className="bg-[#141414] border border-neutral-800 rounded-xl p-3 flex items-center gap-3">
-              <Calendar className="w-4 h-4 text-neutral-500 flex-shrink-0" />
+            <div key={b.id} className="bg-surface border border-outline-variant rounded-md p-gutter-sm flex items-center gap-gutter-sm">
+              <Calendar className="w-4 h-4 text-on-surface-variant shrink-0" />
               <div className="min-w-0">
-                <p className="text-sm font-medium truncate">{b.class_sessions?.gym_classes?.name}</p>
-                <p className="text-xs text-neutral-500">
+                <p className="font-body text-body-md text-on-surface truncate">{b.class_sessions?.gym_classes?.name}</p>
+                <p className="font-body text-body-md text-on-surface-variant">
                   {new Date(b.class_sessions!.start_time).toLocaleDateString('es-AR', {
                     day: 'numeric',
                     month: 'short',
@@ -83,33 +83,33 @@ export const ClientProfile: React.FC = () => {
 
       <button
         onClick={logout}
-        className="w-full py-3 rounded-xl bg-[#141414] border border-neutral-800 text-red-400 text-sm font-semibold flex items-center justify-center gap-2 hover:border-red-500/50"
+        className="w-full py-3 rounded bg-surface border border-outline-variant text-error font-label text-label-lg flex items-center justify-center gap-gutter-sm hover:bg-error-container/40"
       >
         <LogOut className="w-4 h-4" /> Cerrar sesión
       </button>
 
       <Modal open={editing} onClose={() => setEditing(false)} title="Editar perfil">
-        <div className="space-y-3">
-          <div>
-            <label className="text-xs text-neutral-500 mb-1 block">Nombre completo</label>
+        <div className="flex flex-col gap-gutter-md">
+          <label className="flex flex-col gap-1.5">
+            <span className="font-label text-label-sm text-on-surface-variant">Nombre completo</span>
             <input
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              className="w-full bg-[#1c1c1c] border border-neutral-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500"
+              className="w-full rounded bg-surface border border-outline-variant px-3 py-2 font-body text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
             />
-          </div>
-          <div>
-            <label className="text-xs text-neutral-500 mb-1 block">Teléfono</label>
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className="font-label text-label-sm text-on-surface-variant">Teléfono</span>
             <input
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              className="w-full bg-[#1c1c1c] border border-neutral-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500"
+              className="w-full rounded bg-surface border border-outline-variant px-3 py-2 font-body text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
             />
-          </div>
+          </label>
           <button
             onClick={handleSave}
             disabled={saving}
-            className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm disabled:opacity-60"
+            className="w-full py-2.5 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-container disabled:opacity-60"
           >
             {saving ? 'Guardando...' : 'Guardar'}
           </button>

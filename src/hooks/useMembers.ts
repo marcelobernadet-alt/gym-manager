@@ -6,7 +6,27 @@ export interface MemberRow extends Profile {
   memberships?: Membership[];
 }
 
-// Owner-only: the full roster of clients plus their membership history.
+export type DueStatus = 'al_dia' | 'por_vencer' | 'vencida' | 'sin_plan';
+
+// Derives the billing status shown in "Socios y cobros" from the member's
+// latest membership end_date, independent of the membership.status field
+// (which is a manual override for pausing/cancelling).
+export function latestMembership(m: MemberRow): Membership | undefined {
+  return [...(m.memberships ?? [])].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())[0];
+}
+
+export function dueStatus(membership: Membership | undefined): DueStatus {
+  if (!membership || !membership.end_date || membership.status === 'cancelled') return 'sin_plan';
+  const end = new Date(membership.end_date);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const diffDays = Math.round((end.getTime() - today.getTime()) / 86400000);
+  if (diffDays < 0) return 'vencida';
+  if (diffDays <= 7) return 'por_vencer';
+  return 'al_dia';
+}
+
+// Owner-only: the full roster of members plus their membership history.
 export function useMembers() {
   const [members, setMembers] = useState<MemberRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -33,28 +53,31 @@ export function useMembers() {
   const addMember = async (input: {
     full_name: string;
     email: string;
+    dni?: string;
     phone?: string;
     plan_name?: string;
     plan_price?: number;
   }) => {
     const { data: profile, error: profileError } = await supabase
       .from('gm_profiles')
-      .insert({ full_name: input.full_name, email: input.email, phone: input.phone ?? null, role: 'client' })
+      .insert({ full_name: input.full_name, email: input.email, dni: input.dni ?? null, phone: input.phone ?? null, role: 'client' })
       .select()
       .single();
     if (profileError) throw profileError;
 
+    let membership: Membership | null = null;
     if (input.plan_name) {
-      const { error: membershipError } = await supabase.from('gm_memberships').insert({
-        client_id: profile.id,
-        plan_name: input.plan_name,
-        price: input.plan_price ?? 0
-      });
+      const { data, error: membershipError } = await supabase
+        .from('gm_memberships')
+        .insert({ client_id: profile.id, plan_name: input.plan_name, price: input.plan_price ?? 0 })
+        .select()
+        .single();
       if (membershipError) throw membershipError;
+      membership = data as Membership;
     }
 
     await refresh();
-    return profile as Profile;
+    return { profile: profile as Profile, membership };
   };
 
   const updateMember = async (id: string, input: Partial<Profile>) => {

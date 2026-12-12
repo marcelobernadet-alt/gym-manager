@@ -1,11 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { Plus, Trash2, Clock, Users } from 'lucide-react';
-import { useGymClasses, useClassSessions } from '../../../hooks/useClasses';
-import { Modal } from '../../ui/Modal';
-import { ConfirmDialog } from '../../ui/ConfirmDialog';
-import { Spinner } from '../../ui/Spinner';
+import { useGymClasses, useClassSessions } from '../../hooks/useClasses';
+import { Modal } from '../ui/Modal';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { Spinner } from '../ui/Spinner';
 
-const COLORS = ['#10b981', '#4285F4', '#f59e0b', '#ef4444', '#a855f7', '#06b6d4'];
+const COLORS = ['#0F6A00', '#007BB5', '#B45309', '#BA1A1A', '#A3276B', '#426836'];
 
 const EMPTY_CLASS = { name: '', description: '', instructor_name: '', duration_min: 60, category: '', color: COLORS[0] };
 
@@ -49,7 +49,7 @@ export const Clases: React.FC = () => {
       });
       setScheduleFor(null);
       setNewSession({ date: '', time: '', capacity: '15', location: '' });
-    } catch (err: any) {
+    } catch {
       setError('No se pudo programar la clase.');
     }
   };
@@ -58,13 +58,17 @@ export const Clases: React.FC = () => {
     sessions.filter((s) => s.class_id === classId).sort((a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime());
 
   return (
-    <div className="space-y-4">
-      <div className="flex justify-end">
+    <div className="flex flex-col gap-gutter-lg">
+      <div className="flex items-center justify-between gap-gutter-md">
+        <div>
+          <h1 className="font-headline text-headline-lg text-on-surface">Clases</h1>
+          <p className="font-body text-body-md text-on-surface-variant">Creá clases grupales y programá sus horarios y cupos.</p>
+        </div>
         <button
           onClick={() => setNewClassOpen(true)}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold"
+          className="inline-flex items-center gap-gutter-sm px-gutter-md py-2.5 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-container"
         >
-          <Plus className="w-4 h-4" /> Nueva clase
+          <Plus className="w-[18px] h-[18px]" /> Nueva clase
         </button>
       </div>
 
@@ -73,105 +77,105 @@ export const Clases: React.FC = () => {
           <Spinner />
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="flex flex-col gap-gutter-md">
           {classes.map((cls) => (
-            <div key={cls.id} className="bg-[#141414] border border-neutral-800 rounded-2xl p-4">
-              <div className="flex items-start justify-between">
-                <div className="flex items-center gap-3">
+            <div key={cls.id} className="bg-surface border border-outline-variant rounded-md p-gutter-md">
+              <div className="flex items-start justify-between gap-gutter-sm flex-wrap">
+                <div className="flex items-center gap-gutter-md">
                   <div className="w-2 h-10 rounded-full" style={{ backgroundColor: cls.color }} />
                   <div>
-                    <p className="font-bold">{cls.name}</p>
-                    <p className="text-xs text-neutral-500">
+                    <p className="font-title text-title-md text-on-surface">{cls.name}</p>
+                    <p className="font-body text-body-md text-on-surface-variant">
                       {cls.instructor_name && `${cls.instructor_name} · `}
                       {cls.duration_min} min
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-gutter-sm">
                   <button
                     onClick={() => setScheduleFor(cls.id)}
-                    className="px-3 py-1.5 rounded-lg bg-[#222222] hover:bg-[#2a2a2a] text-xs font-semibold"
+                    className="px-3 py-1.5 rounded bg-surface border border-outline-variant font-label text-label-sm text-on-surface hover:bg-surface-container-low"
                   >
                     Programar horario
                   </button>
                   <button
                     onClick={() => setDeleteTarget({ type: 'class', id: cls.id })}
-                    className="p-2 rounded-lg bg-[#222222] hover:bg-red-500/20 text-neutral-400 hover:text-red-400"
+                    className="p-2 rounded bg-surface border border-outline-variant text-on-surface-variant hover:bg-error-container hover:text-on-error-container"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>
 
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-gutter-sm flex flex-wrap gap-gutter-sm">
                 {sessionsByClass(cls.id).map((s) => (
-                  <div key={s.id} className="flex items-center gap-2 bg-[#1c1c1c] rounded-lg px-2.5 py-1.5 text-xs">
-                    <Clock className="w-3 h-3 text-neutral-500" />
+                  <div key={s.id} className="flex items-center gap-2 bg-surface-container-low rounded px-2.5 py-1.5 font-body text-body-md text-on-surface">
+                    <Clock className="w-3.5 h-3.5 text-on-surface-variant" />
                     {new Date(s.start_time).toLocaleString('es-AR', { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                    <span className="flex items-center gap-1 text-neutral-500">
-                      <Users className="w-3 h-3" />
+                    <span className="flex items-center gap-1 text-on-surface-variant">
+                      <Users className="w-3.5 h-3.5" />
                       {s.booked_count ?? 0}/{s.capacity}
                     </span>
-                    <button onClick={() => setDeleteTarget({ type: 'session', id: s.id })} className="text-neutral-500 hover:text-red-400">
-                      <Trash2 className="w-3 h-3" />
+                    <button onClick={() => setDeleteTarget({ type: 'session', id: s.id })} className="text-on-surface-variant hover:text-error">
+                      <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 ))}
-                {sessionsByClass(cls.id).length === 0 && <p className="text-xs text-neutral-600">Sin horarios programados.</p>}
+                {sessionsByClass(cls.id).length === 0 && <p className="font-body text-body-md text-on-surface-variant">Sin horarios programados.</p>}
               </div>
             </div>
           ))}
-          {classes.length === 0 && <p className="text-xs text-neutral-600 py-6 text-center">Todavía no creaste ninguna clase.</p>}
+          {classes.length === 0 && <p className="font-body text-body-md text-on-surface-variant py-6 text-center">Todavía no creaste ninguna clase.</p>}
         </div>
       )}
 
       <Modal open={newClassOpen} onClose={() => setNewClassOpen(false)} title="Nueva clase">
-        <div className="space-y-3">
-          <div>
-            <label className="text-xs text-neutral-500 mb-1 block">Nombre *</label>
+        <div className="flex flex-col gap-gutter-md">
+          <label className="flex flex-col gap-1.5">
+            <span className="font-label text-label-sm text-on-surface-variant">Nombre *</span>
             <input
               value={newClass.name}
               onChange={(e) => setNewClass((p) => ({ ...p, name: e.target.value }))}
               placeholder="Ej: Spinning"
-              className="w-full bg-[#1c1c1c] border border-neutral-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-500"
+              className="w-full rounded bg-surface border border-outline-variant px-3 py-2 font-body text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
             />
-          </div>
-          <div>
-            <label className="text-xs text-neutral-500 mb-1 block">Instructor</label>
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className="font-label text-label-sm text-on-surface-variant">Instructor</span>
             <input
               value={newClass.instructor_name}
               onChange={(e) => setNewClass((p) => ({ ...p, instructor_name: e.target.value }))}
-              className="w-full bg-[#1c1c1c] border border-neutral-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-500"
+              className="w-full rounded bg-surface border border-outline-variant px-3 py-2 font-body text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
             />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="text-xs text-neutral-500 mb-1 block">Duración (min)</label>
+          </label>
+          <div className="grid grid-cols-2 gap-gutter-md">
+            <label className="flex flex-col gap-1.5">
+              <span className="font-label text-label-sm text-on-surface-variant">Duración (min)</span>
               <input
                 type="number"
                 value={newClass.duration_min}
                 onChange={(e) => setNewClass((p) => ({ ...p, duration_min: Number(e.target.value) }))}
-                className="w-full bg-[#1c1c1c] border border-neutral-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-500"
+                className="w-full rounded bg-surface border border-outline-variant px-3 py-2 font-mono text-mono-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
               />
-            </div>
-            <div>
-              <label className="text-xs text-neutral-500 mb-1 block">Categoría</label>
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="font-label text-label-sm text-on-surface-variant">Categoría</span>
               <input
                 value={newClass.category}
                 onChange={(e) => setNewClass((p) => ({ ...p, category: e.target.value }))}
                 placeholder="Ej: Cardio"
-                className="w-full bg-[#1c1c1c] border border-neutral-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-500"
+                className="w-full rounded bg-surface border border-outline-variant px-3 py-2 font-body text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
               />
-            </div>
+            </label>
           </div>
-          <div>
-            <label className="text-xs text-neutral-500 mb-1 block">Color</label>
+          <div className="flex flex-col gap-1.5">
+            <span className="font-label text-label-sm text-on-surface-variant">Color</span>
             <div className="flex gap-2">
               {COLORS.map((c) => (
                 <button
                   key={c}
                   onClick={() => setNewClass((p) => ({ ...p, color: c }))}
-                  className={`w-7 h-7 rounded-full ${newClass.color === c ? 'ring-2 ring-white' : ''}`}
+                  className={`w-7 h-7 rounded-full ${newClass.color === c ? 'ring-2 ring-offset-2 ring-primary' : ''}`}
                   style={{ backgroundColor: c }}
                 />
               ))}
@@ -180,7 +184,7 @@ export const Clases: React.FC = () => {
           <button
             onClick={handleCreateClass}
             disabled={!newClass.name}
-            className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm disabled:opacity-60"
+            className="w-full py-2.5 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-container disabled:opacity-60"
           >
             Crear clase
           </button>
@@ -188,51 +192,51 @@ export const Clases: React.FC = () => {
       </Modal>
 
       <Modal open={!!scheduleFor} onClose={() => setScheduleFor(null)} title="Programar horario">
-        <div className="space-y-3">
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="text-xs text-neutral-500 mb-1 block">Fecha</label>
+        <div className="flex flex-col gap-gutter-md">
+          <div className="grid grid-cols-2 gap-gutter-md">
+            <label className="flex flex-col gap-1.5">
+              <span className="font-label text-label-sm text-on-surface-variant">Fecha</span>
               <input
                 type="date"
                 value={newSession.date}
                 onChange={(e) => setNewSession((p) => ({ ...p, date: e.target.value }))}
-                className="w-full bg-[#1c1c1c] border border-neutral-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-500"
+                className="w-full rounded bg-surface border border-outline-variant px-3 py-2 font-body text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
               />
-            </div>
-            <div>
-              <label className="text-xs text-neutral-500 mb-1 block">Hora</label>
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="font-label text-label-sm text-on-surface-variant">Hora</span>
               <input
                 type="time"
                 value={newSession.time}
                 onChange={(e) => setNewSession((p) => ({ ...p, time: e.target.value }))}
-                className="w-full bg-[#1c1c1c] border border-neutral-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-500"
+                className="w-full rounded bg-surface border border-outline-variant px-3 py-2 font-body text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
               />
-            </div>
+            </label>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="text-xs text-neutral-500 mb-1 block">Cupo</label>
+          <div className="grid grid-cols-2 gap-gutter-md">
+            <label className="flex flex-col gap-1.5">
+              <span className="font-label text-label-sm text-on-surface-variant">Cupo</span>
               <input
                 type="number"
                 value={newSession.capacity}
                 onChange={(e) => setNewSession((p) => ({ ...p, capacity: e.target.value }))}
-                className="w-full bg-[#1c1c1c] border border-neutral-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-500"
+                className="w-full rounded bg-surface border border-outline-variant px-3 py-2 font-mono text-mono-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
               />
-            </div>
-            <div>
-              <label className="text-xs text-neutral-500 mb-1 block">Sala / Ubicación</label>
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="font-label text-label-sm text-on-surface-variant">Sala / Ubicación</span>
               <input
                 value={newSession.location}
                 onChange={(e) => setNewSession((p) => ({ ...p, location: e.target.value }))}
-                className="w-full bg-[#1c1c1c] border border-neutral-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-500"
+                className="w-full rounded bg-surface border border-outline-variant px-3 py-2 font-body text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
               />
-            </div>
+            </label>
           </div>
-          {error && <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-300 text-xs">{error}</div>}
+          {error && <div className="rounded-md bg-error-container text-on-error-container px-gutter-md py-3 font-body text-body-md">{error}</div>}
           <button
             onClick={handleCreateSession}
             disabled={!newSession.date || !newSession.time}
-            className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm disabled:opacity-60"
+            className="w-full py-2.5 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-container disabled:opacity-60"
           >
             Programar
           </button>

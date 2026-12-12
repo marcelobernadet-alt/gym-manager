@@ -11,18 +11,18 @@ export const ConfirmDialog: React.FC<{
   onCancel: () => void;
 }> = ({ open, title, message, confirmLabel = 'Confirmar', danger, onConfirm, onCancel }) => (
   <Modal open={open} onClose={onCancel} title={title}>
-    <p className="text-sm text-neutral-400 mb-6">{message}</p>
-    <div className="flex gap-3">
+    <p className="font-body text-body-md text-on-surface-variant mb-gutter-lg">{message}</p>
+    <div className="flex gap-gutter-sm">
       <button
         onClick={onCancel}
-        className="flex-1 py-2.5 rounded-xl bg-[#222222] text-neutral-300 font-semibold text-sm hover:bg-[#2a2a2a] transition-colors"
+        className="flex-1 py-2.5 rounded bg-surface border border-outline-variant text-on-surface font-label text-label-lg hover:bg-surface-container-low transition-colors duration-120"
       >
         Cancelar
       </button>
       <button
         onClick={onConfirm}
-        className={`flex-1 py-2.5 rounded-xl font-semibold text-sm transition-colors ${
-          danger ? 'bg-red-600 hover:bg-red-500 text-white' : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+        className={`flex-1 py-2.5 rounded font-label text-label-lg transition-colors duration-120 ${
+          danger ? 'bg-error text-on-error hover:opacity-90' : 'bg-primary text-on-primary hover:bg-primary-container'
         }`}
       >
         {confirmLabel}

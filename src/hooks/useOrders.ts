@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
-import type { CartLine, Order, OrderSource } from '../types';
+import type { Order, OrderSource, SaleLine } from '../types';
 
 export function useOrders(opts: { clientId?: string; all?: boolean } = {}) {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -23,14 +23,13 @@ export function useOrders(opts: { clientId?: string; all?: boolean } = {}) {
     refresh();
   }, [refresh]);
 
-  const checkout = async (
-    cart: CartLine[],
-    clientId: string | null,
-    paymentMethod: string,
-    source: OrderSource,
-    notes?: string
-  ) => {
-    const items = cart.map((l) => ({ product_id: l.product.id, quantity: l.quantity }));
+  // Charges a mix of product lines and/or a membership (cuota) line in one order.
+  const charge = async (lines: SaleLine[], clientId: string | null, paymentMethod: string, source: OrderSource, notes?: string) => {
+    const items = lines.map((l) =>
+      l.kind === 'product'
+        ? { kind: 'product', product_id: l.productId, quantity: l.quantity }
+        : { kind: 'membership', membership_id: l.membershipId, amount: l.amount, description: l.label }
+    );
     const { data, error } = await supabase.rpc('gm_create_order', {
       p_items: items,
       p_client_id: clientId,
@@ -43,5 +42,15 @@ export function useOrders(opts: { clientId?: string; all?: boolean } = {}) {
     return data as string;
   };
 
-  return { orders, loading, refresh, checkout };
+  const getOrder = async (id: string) => {
+    const { data, error } = await supabase
+      .from('gm_orders')
+      .select('*, order_items:gm_order_items(*, products:gm_products(*)), profiles:gm_profiles!gm_orders_client_id_fkey(*)')
+      .eq('id', id)
+      .single();
+    if (error) throw error;
+    return data as Order;
+  };
+
+  return { orders, loading, refresh, charge, getOrder };
 }

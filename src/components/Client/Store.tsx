@@ -10,7 +10,7 @@ import { Modal } from '../ui/Modal';
 export const Store: React.FC = () => {
   const { profile } = useAuth();
   const { products, loading } = useProducts();
-  const { checkout } = useOrders({ clientId: profile?.id });
+  const { charge } = useOrders({ clientId: profile?.id });
   const [cart, setCart] = useState<CartLine[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [checkingOut, setCheckingOut] = useState(false);
@@ -45,7 +45,15 @@ export const Store: React.FC = () => {
     setCheckingOut(true);
     setError(null);
     try {
-      const orderId = await checkout(cart, profile.id, 'manual', 'store');
+      const lines = cart.map((l) => ({
+        key: `product:${l.product.id}`,
+        kind: 'product' as const,
+        label: l.product.name,
+        amount: l.product.price * l.quantity,
+        productId: l.product.id,
+        quantity: l.quantity
+      }));
+      const orderId = await charge(lines, profile.id, 'cash', 'store');
       setConfirmedOrderId(orderId);
       setCart([]);
       setCartOpen(false);
@@ -57,13 +65,13 @@ export const Store: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col gap-gutter-lg">
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold">Tienda</h1>
-        <button onClick={() => setCartOpen(true)} className="relative p-2.5 rounded-xl bg-[#141414] border border-neutral-800">
-          <ShoppingCart className="w-5 h-5" />
+        <h1 className="font-headline text-headline-lg text-on-surface">Tienda</h1>
+        <button onClick={() => setCartOpen(true)} className="relative p-2.5 rounded bg-surface border border-outline-variant">
+          <ShoppingCart className="w-5 h-5 text-on-surface" />
           {cartCount > 0 && (
-            <span className="absolute -top-1 -right-1 bg-emerald-500 text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center">
+            <span className="absolute -top-1 -right-1 bg-primary text-on-primary text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center">
               {cartCount}
             </span>
           )}
@@ -75,27 +83,25 @@ export const Store: React.FC = () => {
           <Spinner />
         </div>
       ) : products.length === 0 ? (
-        <p className="text-sm text-neutral-500 py-8 text-center">Todavía no hay productos a la venta.</p>
+        <p className="font-body text-body-md text-on-surface-variant py-8 text-center">Todavía no hay productos a la venta.</p>
       ) : (
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-gutter-md">
           {products.map((product) => (
-            <div key={product.id} className="bg-[#141414] border border-neutral-800 rounded-2xl overflow-hidden flex flex-col">
-              <div className="aspect-square bg-[#1c1c1c] flex items-center justify-center">
+            <div key={product.id} className="bg-surface border border-outline-variant rounded-md overflow-hidden flex flex-col">
+              <div className="aspect-square bg-surface-container-low flex items-center justify-center">
                 {product.image_url ? (
                   <img src={product.image_url} alt={product.name} className="w-full h-full object-cover" />
                 ) : (
-                  <Package className="w-8 h-8 text-neutral-600" />
+                  <Package className="w-8 h-8 text-on-surface-variant" />
                 )}
               </div>
-              <div className="p-3 flex-1 flex flex-col">
-                <p className="text-sm font-semibold truncate">{product.name}</p>
-                <p className="text-xs text-neutral-500 mb-2">
-                  {product.currency} {product.price.toLocaleString('es-AR')}
-                </p>
+              <div className="p-gutter-sm flex-1 flex flex-col">
+                <p className="font-title text-title-md text-on-surface truncate">{product.name}</p>
+                <p className="font-mono text-mono-md text-on-surface-variant mb-gutter-sm tabular-nums">$ {product.price.toLocaleString('es-AR')}</p>
                 <button
                   disabled={product.stock <= 0}
                   onClick={() => addToCart(product.id)}
-                  className="mt-auto w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold disabled:opacity-40 disabled:bg-neutral-700"
+                  className="mt-auto w-full py-2 rounded bg-primary text-on-primary font-label text-label-sm hover:bg-primary-container disabled:opacity-40 disabled:bg-surface-container"
                 >
                   {product.stock <= 0 ? 'Sin stock' : 'Agregar'}
                 </button>
@@ -107,49 +113,44 @@ export const Store: React.FC = () => {
 
       <Modal open={cartOpen} onClose={() => setCartOpen(false)} title="Tu carrito">
         {cart.length === 0 ? (
-          <p className="text-sm text-neutral-500 text-center py-6">El carrito está vacío.</p>
+          <p className="font-body text-body-md text-on-surface-variant text-center py-6">El carrito está vacío.</p>
         ) : (
-          <div className="space-y-4">
-            <div className="space-y-3">
+          <div className="flex flex-col gap-gutter-md">
+            <div className="flex flex-col gap-gutter-sm">
               {cart.map((line) => (
-                <div key={line.product.id} className="flex items-center gap-3">
+                <div key={line.product.id} className="flex items-center gap-gutter-sm">
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium truncate">{line.product.name}</p>
-                    <p className="text-xs text-neutral-500">
-                      {line.product.currency} {line.product.price.toLocaleString('es-AR')}
-                    </p>
+                    <p className="font-body text-body-md text-on-surface truncate">{line.product.name}</p>
+                    <p className="font-mono text-mono-md text-on-surface-variant tabular-nums">$ {line.product.price.toLocaleString('es-AR')}</p>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => changeQty(line.product.id, -1)}
-                      className="w-7 h-7 rounded-lg bg-[#222222] flex items-center justify-center"
-                    >
-                      <Minus className="w-3 h-3" />
+                  <div className="flex items-center gap-gutter-sm">
+                    <button onClick={() => changeQty(line.product.id, -1)} className="w-7 h-7 rounded bg-surface-container-low flex items-center justify-center">
+                      <Minus className="w-3 h-3 text-on-surface" />
                     </button>
-                    <span className="text-sm w-5 text-center">{line.quantity}</span>
+                    <span className="font-body text-body-md w-5 text-center text-on-surface">{line.quantity}</span>
                     <button
                       onClick={() => changeQty(line.product.id, 1)}
                       disabled={line.quantity >= line.product.stock}
-                      className="w-7 h-7 rounded-lg bg-[#222222] flex items-center justify-center disabled:opacity-40"
+                      className="w-7 h-7 rounded bg-surface-container-low flex items-center justify-center disabled:opacity-40"
                     >
-                      <Plus className="w-3 h-3" />
+                      <Plus className="w-3 h-3 text-on-surface" />
                     </button>
                   </div>
                 </div>
               ))}
             </div>
 
-            {error && <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-300 text-xs">{error}</div>}
+            {error && <div className="rounded-md bg-error-container text-on-error-container px-gutter-md py-3 font-body text-body-md">{error}</div>}
 
-            <div className="border-t border-neutral-800 pt-4 flex items-center justify-between">
-              <span className="text-sm font-semibold">Total</span>
-              <span className="font-bold">{cart[0].product.currency} {total.toLocaleString('es-AR')}</span>
+            <div className="border-t border-outline-variant pt-gutter-md flex items-center justify-between">
+              <span className="font-title text-title-md text-on-surface">Total</span>
+              <span className="font-headline text-headline-md text-on-surface tabular-nums">$ {total.toLocaleString('es-AR')}</span>
             </div>
 
             <button
               onClick={handleCheckout}
               disabled={checkingOut}
-              className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm disabled:opacity-60"
+              className="w-full py-3 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-container disabled:opacity-60"
             >
               {checkingOut ? 'Procesando...' : 'Confirmar compra'}
             </button>
@@ -158,12 +159,12 @@ export const Store: React.FC = () => {
       </Modal>
 
       <Modal open={!!confirmedOrderId} onClose={() => setConfirmedOrderId(null)} title="¡Compra confirmada!">
-        <p className="text-sm text-neutral-400">
+        <p className="font-body text-body-md text-on-surface-variant">
           Tu pedido fue registrado. Podés pasar a retirarlo por el gimnasio o coordinar la entrega con el equipo.
         </p>
         <button
           onClick={() => setConfirmedOrderId(null)}
-          className="w-full mt-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm"
+          className="w-full mt-gutter-md py-2.5 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-container"
         >
           Listo
         </button>

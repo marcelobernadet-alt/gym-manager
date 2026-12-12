@@ -1,5 +1,7 @@
 export type UserRole = 'client' | 'owner';
 
+export type TaxCondition = 'consumidor_final' | 'monotributo' | 'responsable_inscripto' | 'exento';
+
 export interface Profile {
   id: string;
   auth_user_id: string | null;
@@ -8,6 +10,14 @@ export interface Profile {
   avatar_url: string | null;
   role: UserRole;
   phone: string | null;
+  dni: string | null;
+  birth_date: string | null;
+  address: string | null;
+  tax_condition: TaxCondition;
+  medical_fitness_expiry: string | null;
+  health_coverage: string | null;
+  emergency_contact: string | null;
+  notes: string | null;
   created_at: string;
 }
 
@@ -74,11 +84,19 @@ export interface Product {
 
 export type OrderStatus = 'pending' | 'paid' | 'cancelled';
 export type OrderSource = 'store' | 'pos';
+export type OrderItemKind = 'product' | 'membership';
+
+// Mercado Pago collection sub-method, used for display on the receipt. 'cash' isn't
+// really Mercado Pago but shares the same payment_method column for simplicity.
+export type PaymentMethod = 'mercadopago_qr' | 'mercadopago_card' | 'mercadopago_link' | 'cash';
 
 export interface OrderItem {
   id: string;
   order_id: string;
-  product_id: string;
+  kind: OrderItemKind;
+  product_id: string | null;
+  membership_id: string | null;
+  description: string | null;
   quantity: number;
   unit_price: number;
   products?: Product;
@@ -93,6 +111,10 @@ export interface Order {
   payment_method: string;
   source: OrderSource;
   notes: string | null;
+  invoice_number: number | null;
+  invoice_type: string;
+  cae: string | null;
+  cae_expiry: string | null;
   created_at: string;
   order_items?: OrderItem[];
   profiles?: Profile;
@@ -102,3 +124,8 @@ export interface CartLine {
   product: Product;
   quantity: number;
 }
+
+// A single line in an in-progress sale/charge, before it becomes an order.
+export type SaleLine =
+  | { key: string; kind: 'product'; label: string; amount: number; productId: string; quantity: number }
+  | { key: string; kind: 'membership'; label: string; amount: number; membershipId: string };

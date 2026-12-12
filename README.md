@@ -1,6 +1,8 @@
-# Gym Manager
+# Vidafit
 
-App web + móvil para la gestión de un gimnasio: reservas de clases, tienda online y perfil para los **clientes**, y venta + gestión de socios/clases/productos para el **owner**.
+App web + móvil para la gestión de un gimnasio: reservas de clases, tienda online y perfil para los **socios**, y cobro de cuotas + venta + gestión de socios/clases/productos para **recepción/owner**.
+
+El diseño visual sigue el sistema de diseño "Vidafit" (tema claro, tipografías Red Hat Text / Instrument Sans / Spline Sans Mono, paleta verde/grafito) entregado como export de Stitch, y la terminología de la app usa siempre **Socio** (no "cliente"), **Cuota mensual** (no "membresía/suscripción") y **Facturar/Comprobante** para las ventas.
 
 - **Frontend:** React 19 + TypeScript + Vite + Tailwind CSS v4
 - **Backend:** Supabase (Postgres + Auth con Google OAuth + Row Level Security)
@@ -13,8 +15,13 @@ Esta app vive en el **mismo proyecto Supabase** que ya usás (`vidafit-training`
 Ya está todo aplicado (tablas, RLS, el trigger y la función de checkout atómico `gm_create_order`). Si alguna vez necesitás recrearlo desde cero en otro proyecto, los mismos scripts están en:
 - `supabase/migrations/0001_init.sql`
 - `supabase/migrations/0002_create_order_rpc.sql`
+- `supabase/migrations/0003_vidafit_redesign.sql` — agrega DNI, fecha de nacimiento, domicilio, condición frente al IVA, apto médico, cobertura médica y contacto de emergencia a `gm_profiles`; permite que una venta (`gm_order_items`) facture una **cuota mensual** además de productos; y agrega numeración de comprobante (`invoice_number`, `invoice_type`, `cae`, `cae_expiry`) a `gm_orders`.
 
 (se ejecutaron igual, solo que statement por statement vía el MCP de Supabase en vez de pegados todos juntos en el SQL Editor — si los corrés ahí de una sola vez también funcionan).
+
+### ⚠️ El comprobante NO es una factura fiscal real (todavía)
+
+La pantalla de "Comprobante" imita el diseño de una Factura C (con un número de comprobante y un código tipo CAE), pero **esos valores se generan localmente y no tienen ninguna validez ante AFIP**. No hay integración real con AFIP ni con ningún proveedor de facturación electrónica. Tratalo como un recibo interno hasta que se conecte un servicio real (por ejemplo, la propia integración de AFIP por web services, o un proveedor como tusfacturas.app / facturante) — el lugar para enchufarlo es la función `gm_create_order` y la pantalla `src/components/Owner/Comprobante.tsx`.
 
 ### Habilitar login con Google
 
@@ -49,6 +56,8 @@ Completá `.env` con los valores del proyecto `vidafit-training` (Project Settin
 VITE_SUPABASE_URL=https://ybugyraezxstzsngsvum.supabase.co
 VITE_SUPABASE_ANON_KEY=tu-publishable-key
 VITE_GYM_NAME=Nombre de tu gimnasio
+VITE_GYM_ADDRESS=Dirección que aparece en el comprobante
+VITE_GYM_CUIT=CUIT que aparece en el comprobante
 ```
 
 ```bash
@@ -61,23 +70,31 @@ npm run dev
 src/
   context/AuthContext.tsx     # sesión, perfil, login/logout con Google
   hooks/                      # acceso a datos (clases, reservas, productos, pedidos, socios)
-  components/Client/          # pantallas del cliente: Inicio, Calendario, Tienda, Perfil
-  components/Owner/           # pantallas del owner: Dashboard, Venta, Gestión
-    Gestion/                  # Socios, Clases, Productos
+  components/Client/          # pantallas del socio: Inicio, Calendario, Tienda, Perfil
+  components/Owner/           # pantallas de recepción/owner:
+    OwnerDashboard.tsx         #   Inicio
+    SociosCobros.tsx           #   Socios y cobros (padrón, alta, cobro/renovación de cuota)
+    FichaSocio.tsx              #   Ficha de socio (datos, salud, historial de cobros)
+    ProductosFacturacion.tsx   #   Productos y facturación (catálogo + punto de venta)
+    PasarelaMercadoPago.tsx    #   Pantalla de cobro (QR / tarjeta / link de Mercado Pago)
+    Comprobante.tsx             #   Comprobante de venta/cuota
+    Clases.tsx                  #   Alta de clases grupales y programación de horarios
 supabase/migrations/          # esquema SQL + políticas de seguridad
 ```
 
 **Modelo de datos clave:**
-- `gm_profiles` guarda tanto a clientes como al owner. Está desacoplado de la cuenta de Google (`auth_user_id`) para que el owner pueda **dar de alta un socio nuevo** (nombre, email, teléfono, plan) *antes* de que esa persona inicie sesión. Cuando el socio entra por primera vez con Google usando ese mismo email, su cuenta se vincula automáticamente a ese perfil.
-- `gm_classes` son las clases "molde" (ej: Spinning, Yoga) y `gm_class_sessions` son los horarios concretos programados (día/hora/cupo). Los clientes reservan un lugar en una sesión (tabla `gm_bookings`), con control de cupo.
-- `gm_products`, `gm_orders` y `gm_order_items` cubren tanto las compras que hace un cliente desde la tienda online como las ventas que el owner carga manualmente desde el punto de venta (Venta → POS). Ambas pasan por la misma función `gm_create_order` en la base, que descuenta stock de forma atómica.
+- `gm_profiles` guarda tanto a socios como al owner, con sus datos de contacto, DNI, condición frente al IVA, apto médico y contacto de emergencia. Está desacoplado de la cuenta de Google (`auth_user_id`) para que recepción pueda **dar de alta un socio nuevo** *antes* de que esa persona inicie sesión. Cuando el socio entra por primera vez con Google usando ese mismo email, su cuenta se vincula automáticamente a ese perfil.
+- `gm_classes` son las clases "molde" (ej: Spinning, Yoga) y `gm_class_sessions` son los horarios concretos programados (día/hora/cupo). Los socios reservan un lugar en una sesión (tabla `gm_bookings`), con control de cupo.
+- `gm_memberships` es la cuota mensual de cada socio (plan, precio, vencimiento). Cobrar o renovar una cuota (`gm_create_order` con un ítem `kind: 'membership'`) empuja el vencimiento un mes.
+- `gm_products`, `gm_orders` y `gm_order_items` cubren tanto las compras que hace un socio desde la tienda online como las ventas/cobros de cuota que recepción carga desde "Productos y facturación" o "Socios y cobros". Todas pasan por la misma función `gm_create_order`, que descuenta stock y/o renueva la cuota de forma atómica y le asigna un número de comprobante.
 
 ## 4. Extender la app
 
 Está pensada para crecer sin romper lo existente:
-- **Nuevas secciones de Gestión:** agregá una pestaña más en `components/Owner/Gestion/GestionShell.tsx` (ej: Reportes, Personal, Asistencia).
-- **Pagos online reales:** hoy el checkout registra el pedido como pagado manualmente (`payment_method: 'manual'`). Para cobrar de verdad, se puede sumar un checkout de Mercado Pago / Stripe que, tras confirmar el pago, llame a la misma función `create_order`.
-- **Notificaciones:** se puede agregar un recordatorio de clase o vencimiento de membresía con Supabase Edge Functions + un cron.
+- **Nuevas pantallas de recepción:** agregá un tab más en `components/Owner/OwnerShell.tsx` (ej: Reportes, Personal, Asistencia).
+- **Facturación electrónica real:** ver el aviso más arriba — hoy `gm_create_order` genera un número y un "CAE" simulados, sin validez fiscal.
+- **Pagos online reales:** la pasarela de Mercado Pago hoy es una UI de selección de método que llama a `gm_create_order` directo; para cobrar de verdad hay que integrar el SDK/Checkout API de Mercado Pago y confirmar el pago antes de llamar a esa función.
+- **Notificaciones:** se puede agregar un recordatorio de clase o vencimiento de cuota con Supabase Edge Functions + un cron.
 - **Nuevos roles:** el campo `profiles.role` solo distingue `client`/`owner` hoy; se puede ampliar (ej: `instructor`) sin tocar el resto del esquema.
 
 ## 5. Empaquetar como app móvil (Capacitor)

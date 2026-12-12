@@ -62,45 +62,37 @@ export const ClassCalendar: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col gap-gutter-lg">
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold">Calendario de clases</h1>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setWeekOffset((w) => w - 1)}
-            className="p-2 rounded-xl bg-[#141414] border border-neutral-800 hover:border-neutral-600"
-          >
-            <ChevronLeft className="w-4 h-4" />
+        <h1 className="font-headline text-headline-lg text-on-surface">Calendario de clases</h1>
+        <div className="flex items-center gap-gutter-sm">
+          <button onClick={() => setWeekOffset((w) => w - 1)} className="p-2 rounded bg-surface border border-outline-variant hover:bg-surface-container-low">
+            <ChevronLeft className="w-4 h-4 text-on-surface" />
           </button>
-          <button
-            onClick={() => setWeekOffset((w) => w + 1)}
-            className="p-2 rounded-xl bg-[#141414] border border-neutral-800 hover:border-neutral-600"
-          >
-            <ChevronRight className="w-4 h-4" />
+          <button onClick={() => setWeekOffset((w) => w + 1)} className="p-2 rounded bg-surface border border-outline-variant hover:bg-surface-container-low">
+            <ChevronRight className="w-4 h-4 text-on-surface" />
           </button>
         </div>
       </div>
 
-      <p className="text-xs text-neutral-500">
+      <p className="font-body text-body-md text-on-surface-variant">
         {weekStart.toLocaleDateString('es-AR', { day: 'numeric', month: 'short' })} —{' '}
         {new Date(weekEnd.getTime() - 86400000).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' })}
         {weekOffset !== 0 && (
-          <button onClick={() => setWeekOffset(0)} className="ml-2 text-emerald-400 font-semibold">
+          <button onClick={() => setWeekOffset(0)} className="ml-2 font-label text-label-sm text-primary">
             Hoy
           </button>
         )}
       </p>
 
-      {error && (
-        <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-300 text-xs">{error}</div>
-      )}
+      {error && <div className="rounded-md bg-error-container text-on-error-container px-gutter-md py-3 font-body text-body-md">{error}</div>}
 
       {loading ? (
         <div className="py-12 flex justify-center">
           <Spinner />
         </div>
       ) : (
-        <div className="space-y-6">
+        <div className="flex flex-col gap-gutter-lg">
           {days.map((day, idx) => {
             const daySessions = sessions.filter((s) => {
               const d = new Date(s.start_time);
@@ -109,43 +101,37 @@ export const ClassCalendar: React.FC = () => {
             const isToday = day.toDateString() === new Date().toDateString();
             return (
               <div key={idx}>
-                <p className={`text-xs font-bold mb-2 ${isToday ? 'text-emerald-400' : 'text-neutral-500'}`}>
+                <p className={`font-label text-label-sm mb-gutter-sm ${isToday ? 'text-primary' : 'text-on-surface-variant'}`}>
                   {DAY_LABELS[idx]} {day.getDate()}
                   {isToday && ' · Hoy'}
                 </p>
                 {daySessions.length === 0 ? (
-                  <p className="text-xs text-neutral-600 pb-2">Sin clases</p>
+                  <p className="font-body text-body-md text-on-surface-variant pb-2">Sin clases</p>
                 ) : (
-                  <div className="space-y-2">
+                  <div className="flex flex-col gap-gutter-sm">
                     {daySessions.map((session) => {
                       const cls = session.gym_classes;
                       const isBooked = myBookingBySession.has(session.id);
                       const full = (session.booked_count ?? 0) >= session.capacity;
                       const busy = busySessionId === session.id;
                       return (
-                        <div
-                          key={session.id}
-                          className="bg-[#141414] border border-neutral-800 rounded-2xl p-4 flex items-center gap-3"
-                        >
-                          <div
-                            className="w-1.5 self-stretch rounded-full flex-shrink-0"
-                            style={{ backgroundColor: cls?.color ?? '#10b981' }}
-                          />
+                        <div key={session.id} className="bg-surface border border-outline-variant rounded-md p-gutter-md flex items-center gap-gutter-md">
+                          <div className="w-1.5 self-stretch rounded-full shrink-0" style={{ backgroundColor: cls?.color ?? '#0F6A00' }} />
                           <div className="flex-1 min-w-0">
-                            <p className="font-semibold text-sm truncate">{cls?.name}</p>
-                            <div className="flex items-center gap-3 text-xs text-neutral-500 mt-0.5 flex-wrap">
+                            <p className="font-title text-title-md text-on-surface truncate">{cls?.name}</p>
+                            <div className="flex items-center gap-gutter-sm font-body text-body-md text-on-surface-variant mt-0.5 flex-wrap">
                               <span className="flex items-center gap-1">
-                                <Clock className="w-3 h-3" />
+                                <Clock className="w-3.5 h-3.5" />
                                 {new Date(session.start_time).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}
                               </span>
                               {session.location && (
                                 <span className="flex items-center gap-1">
-                                  <MapPin className="w-3 h-3" />
+                                  <MapPin className="w-3.5 h-3.5" />
                                   {session.location}
                                 </span>
                               )}
                               <span className="flex items-center gap-1">
-                                <Users className="w-3 h-3" />
+                                <Users className="w-3.5 h-3.5" />
                                 {session.booked_count ?? 0}/{session.capacity}
                               </span>
                             </div>
@@ -153,12 +139,12 @@ export const ClassCalendar: React.FC = () => {
                           <button
                             disabled={busy || (full && !isBooked)}
                             onClick={() => handleToggle(session.id, isBooked)}
-                            className={`flex-shrink-0 px-3 py-2 rounded-xl text-xs font-bold transition-colors disabled:opacity-50 ${
+                            className={`shrink-0 px-3 py-2 rounded font-label text-label-sm transition-colors duration-120 disabled:opacity-50 ${
                               isBooked
-                                ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
+                                ? 'bg-success-container text-on-success-container'
                                 : full
-                                  ? 'bg-neutral-800 text-neutral-500'
-                                  : 'bg-emerald-600 text-white hover:bg-emerald-500'
+                                  ? 'bg-surface-container-low text-on-surface-variant'
+                                  : 'bg-primary text-on-primary hover:bg-primary-container'
                             }`}
                           >
                             {busy ? '...' : isBooked ? (

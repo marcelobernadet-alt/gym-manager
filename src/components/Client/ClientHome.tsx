@@ -3,75 +3,73 @@ import { Calendar, ShoppingBag, Clock, MapPin } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useMyMembership } from '../../hooks/useMyMembership';
 import { useMyBookings } from '../../hooks/useBookings';
+import { dueStatus } from '../../hooks/useMembers';
 import type { ClientTab } from './ClientShell';
+import type { DueStatus } from '../../hooks/useMembers';
 
-const STATUS_LABEL: Record<string, string> = {
-  active: 'Activa',
-  expiring_soon: 'Por vencer',
-  expired: 'Vencida',
-  paused: 'Pausada',
-  cancelled: 'Cancelada'
+const STATUS_LABEL: Record<DueStatus, string> = {
+  al_dia: 'Al día',
+  por_vencer: 'Por vencer',
+  vencida: 'Vencida',
+  sin_plan: 'Sin plan'
 };
 
-const STATUS_COLOR: Record<string, string> = {
-  active: 'text-emerald-400 bg-emerald-500/10',
-  expired: 'text-red-400 bg-red-500/10',
-  paused: 'text-amber-400 bg-amber-500/10',
-  cancelled: 'text-neutral-400 bg-neutral-500/10'
+const STATUS_CLASS: Record<DueStatus, string> = {
+  al_dia: 'bg-success-container text-on-success-container',
+  por_vencer: 'bg-warning-container text-on-warning-container',
+  vencida: 'bg-error-container text-on-error-container',
+  sin_plan: 'bg-surface-container-low text-on-surface-variant'
 };
 
 export const ClientHome: React.FC<{ onNavigate: (tab: ClientTab) => void }> = ({ onNavigate }) => {
   const { profile } = useAuth();
   const { membership } = useMyMembership(profile?.id);
   const { bookings } = useMyBookings(profile?.id);
+  const status = dueStatus(membership ?? undefined);
 
   const nextBooking = bookings
     .filter((b) => b.class_sessions && new Date(b.class_sessions.start_time) > new Date())
     .sort((a, b) => new Date(a.class_sessions!.start_time).getTime() - new Date(b.class_sessions!.start_time).getTime())[0];
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-gutter-lg">
       <div>
-        <p className="text-sm text-neutral-500">Hola,</p>
-        <h1 className="text-2xl font-bold">{profile?.full_name || profile?.email}</h1>
+        <p className="font-body text-body-md text-on-surface-variant">Hola,</p>
+        <h1 className="font-headline text-headline-lg text-on-surface">{profile?.full_name || profile?.email}</h1>
       </div>
 
-      <div className="bg-[#141414] border border-neutral-800 rounded-2xl p-5">
+      <div className="bg-surface border border-outline-variant rounded-md p-gutter-lg">
         <div className="flex items-center justify-between mb-1">
-          <p className="text-xs text-neutral-500 font-medium">Tu membresía</p>
-          {membership && (
-            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${STATUS_COLOR[membership.status]}`}>
-              {STATUS_LABEL[membership.status]}
-            </span>
-          )}
+          <p className="font-label text-label-sm text-on-surface-variant">Tu cuota mensual</p>
+          <span className={`font-label text-label-sm px-2.5 py-0.5 rounded-full ${STATUS_CLASS[status]}`}>{STATUS_LABEL[status]}</span>
         </div>
         {membership ? (
           <>
-            <p className="font-bold text-lg">{membership.plan_name}</p>
+            <p className="font-title text-title-md text-on-surface">{membership.plan_name}</p>
             {membership.end_date && (
-              <p className="text-xs text-neutral-500 mt-1">Vence el {new Date(membership.end_date).toLocaleDateString('es-AR')}</p>
+              <p className="font-body text-body-md text-on-surface-variant mt-1">Vence el {new Date(membership.end_date).toLocaleDateString('es-AR')}</p>
             )}
           </>
         ) : (
-          <p className="text-sm text-neutral-500">Todavía no tenés una membresía asignada. Hablá con recepción.</p>
+          <p className="font-body text-body-md text-on-surface-variant">Todavía no tenés una cuota asignada. Hablá con recepción.</p>
         )}
       </div>
 
       <div>
-        <p className="text-xs text-neutral-500 font-medium mb-2">Próxima clase</p>
+        <p className="font-label text-label-sm text-on-surface-variant mb-gutter-sm">Próxima clase</p>
         {nextBooking?.class_sessions ? (
-          <div className="bg-[#141414] border border-neutral-800 rounded-2xl p-4 flex items-center gap-3">
+          <div className="bg-surface border border-outline-variant rounded-md p-gutter-md flex items-center gap-gutter-md">
             <div
-              className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
-              style={{ backgroundColor: `${nextBooking.class_sessions.gym_classes?.color ?? '#10b981'}20` }}
+              className="w-10 h-10 rounded flex items-center justify-center shrink-0"
+              style={{ backgroundColor: `${nextBooking.class_sessions.gym_classes?.color ?? '#0F6A00'}20` }}
             >
-              <Calendar className="w-5 h-5" style={{ color: nextBooking.class_sessions.gym_classes?.color ?? '#10b981' }} />
+              <Calendar className="w-5 h-5" style={{ color: nextBooking.class_sessions.gym_classes?.color ?? '#0F6A00' }} />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="font-semibold text-sm truncate">{nextBooking.class_sessions.gym_classes?.name}</p>
-              <div className="flex items-center gap-3 text-xs text-neutral-500 mt-0.5">
+              <p className="font-title text-title-md text-on-surface truncate">{nextBooking.class_sessions.gym_classes?.name}</p>
+              <div className="flex items-center gap-gutter-sm font-body text-body-md text-on-surface-variant mt-0.5 flex-wrap">
                 <span className="flex items-center gap-1">
-                  <Clock className="w-3 h-3" />
+                  <Clock className="w-3.5 h-3.5" />
                   {new Date(nextBooking.class_sessions.start_time).toLocaleString('es-AR', {
                     weekday: 'short',
                     day: 'numeric',
@@ -82,7 +80,7 @@ export const ClientHome: React.FC<{ onNavigate: (tab: ClientTab) => void }> = ({
                 </span>
                 {nextBooking.class_sessions.location && (
                   <span className="flex items-center gap-1">
-                    <MapPin className="w-3 h-3" />
+                    <MapPin className="w-3.5 h-3.5" />
                     {nextBooking.class_sessions.location}
                   </span>
                 )}
@@ -92,27 +90,27 @@ export const ClientHome: React.FC<{ onNavigate: (tab: ClientTab) => void }> = ({
         ) : (
           <button
             onClick={() => onNavigate('calendar')}
-            className="w-full bg-[#141414] border border-dashed border-neutral-700 rounded-2xl p-4 text-sm text-neutral-400 hover:border-emerald-500 hover:text-emerald-400 transition-colors"
+            className="w-full bg-surface border border-dashed border-outline-variant rounded-md p-gutter-md font-body text-body-md text-on-surface-variant hover:border-primary hover:text-primary transition-colors duration-120"
           >
             No tenés clases reservadas. Reservá una →
           </button>
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-gutter-md">
         <button
           onClick={() => onNavigate('calendar')}
-          className="bg-[#141414] border border-neutral-800 rounded-2xl p-4 flex flex-col items-start gap-2 hover:border-emerald-600 transition-colors"
+          className="bg-surface border border-outline-variant rounded-md p-gutter-md flex flex-col items-start gap-2 hover:border-primary transition-colors duration-120"
         >
-          <Calendar className="w-5 h-5 text-emerald-400" />
-          <span className="text-sm font-semibold">Calendario de clases</span>
+          <Calendar className="w-5 h-5 text-primary" />
+          <span className="font-title text-title-md text-on-surface">Calendario de clases</span>
         </button>
         <button
           onClick={() => onNavigate('store')}
-          className="bg-[#141414] border border-neutral-800 rounded-2xl p-4 flex flex-col items-start gap-2 hover:border-emerald-600 transition-colors"
+          className="bg-surface border border-outline-variant rounded-md p-gutter-md flex flex-col items-start gap-2 hover:border-primary transition-colors duration-120"
         >
-          <ShoppingBag className="w-5 h-5 text-emerald-400" />
-          <span className="text-sm font-semibold">Tienda online</span>
+          <ShoppingBag className="w-5 h-5 text-primary" />
+          <span className="font-title text-title-md text-on-surface">Tienda online</span>
         </button>
       </div>
     </div>

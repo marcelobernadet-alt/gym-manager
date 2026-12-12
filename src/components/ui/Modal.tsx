@@ -1,5 +1,4 @@
 import React from 'react';
-import { X } from 'lucide-react';
 
 export const Modal: React.FC<{
   open: boolean;
@@ -10,20 +9,21 @@ export const Modal: React.FC<{
 }> = ({ open, onClose, title, children, maxWidth = 'max-w-md' }) => {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4">
+    <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-on-surface/40 p-0 sm:p-4">
       <div
-        className={`bg-[#141414] border border-neutral-800 rounded-t-3xl sm:rounded-3xl w-full ${maxWidth} max-h-[90vh] overflow-y-auto text-white shadow-2xl`}
+        className={`bg-surface border border-outline-variant rounded-t-lg sm:rounded-md w-full ${maxWidth} max-h-[90vh] overflow-y-auto text-on-surface shadow-xl`}
       >
-        <div className="flex items-center justify-between px-5 py-4 border-b border-neutral-800 sticky top-0 bg-[#141414]">
-          <h3 className="font-bold text-base">{title}</h3>
+        <div className="flex items-center justify-between px-gutter-lg py-gutter-md border-b border-outline-variant sticky top-0 bg-surface">
+          <h3 className="font-headline text-headline-md">{title}</h3>
           <button
             onClick={onClose}
-            className="p-2 rounded-xl bg-[#222222] text-neutral-400 hover:text-white hover:bg-[#333333] transition-colors"
+            aria-label="Cerrar"
+            className="inline-flex items-center justify-center w-9 h-9 rounded bg-surface border border-outline-variant text-on-surface-variant hover:bg-surface-container-low transition-colors duration-120"
           >
-            <X className="w-4 h-4" />
+            <span className="material-symbols-outlined text-[18px]">close</span>
           </button>
         </div>
-        <div className="p-5">{children}</div>
+        <div className="p-gutter-lg">{children}</div>
       </div>
     </div>
   );

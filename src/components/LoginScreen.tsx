@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
-import { Dumbbell } from 'lucide-react';
+import { Dumbbell, Lock, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 const GoogleIcon: React.FC<{ className?: string }> = ({ className }) => (
-  <svg className={className} viewBox="0 0 24 24">
-    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
-    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
+  <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
+    <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
+    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z" />
+    <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" />
+    <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
   </svg>
 );
 
@@ -15,7 +15,7 @@ export const LoginScreen: React.FC = () => {
   const { loginWithGoogle } = useAuth();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const gymName = import.meta.env.VITE_GYM_NAME || 'Gym Manager';
+  const gymName = import.meta.env.VITE_GYM_NAME || 'Vidafit';
 
   const handleClick = async () => {
     setLoading(true);
@@ -24,39 +24,67 @@ export const LoginScreen: React.FC = () => {
       await loginWithGoogle();
     } catch (err) {
       console.error(err);
-      setError('No se pudo iniciar sesión con Google. Intenta de nuevo.');
+      setError('No se pudo iniciar sesión con Google. Intentá de nuevo.');
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#0a0a0a] flex items-center justify-center p-6">
-      <div className="w-full max-w-sm text-center">
-        <div className="w-16 h-16 rounded-2xl bg-emerald-600 mx-auto flex items-center justify-center mb-6 shadow-lg shadow-emerald-600/20">
-          <Dumbbell className="w-8 h-8 text-white" />
-        </div>
-        <h1 className="text-2xl font-bold text-white mb-2">{gymName}</h1>
-        <p className="text-sm text-neutral-400 mb-10">Reservá tus clases, seguí tu membresía y comprá en la tienda.</p>
-
-        {error && (
-          <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-300 text-xs text-center">
-            {error}
+    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-background">
+      <aside className="hidden lg:flex lg:col-span-5 bg-inverse-surface text-inverse-on-surface p-gutter-xl flex-col justify-between gap-gutter-xl">
+        <div className="flex items-center gap-gutter-md">
+          <div className="w-12 h-12 rounded-full bg-primary-container flex items-center justify-center shrink-0">
+            <Dumbbell className="w-6 h-6 text-on-primary-container" />
           </div>
-        )}
+          <div>
+            <p className="font-headline text-headline-md">{gymName}</p>
+            <p className="font-body text-body-md text-surface-variant">Gestión de gimnasio</p>
+          </div>
+        </div>
 
-        <button
-          onClick={handleClick}
-          disabled={loading}
-          className="w-full py-3.5 px-4 rounded-2xl bg-white hover:bg-neutral-100 text-neutral-900 font-bold text-sm transition-all flex items-center justify-center gap-3 shadow-lg disabled:opacity-60"
-        >
-          {loading ? (
-            <div className="w-5 h-5 border-2 border-neutral-400 border-t-neutral-900 rounded-full animate-spin" />
-          ) : (
-            <GoogleIcon className="w-5 h-5" />
+        <div className="flex flex-col gap-gutter-md max-w-md">
+          <h1 className="font-headline text-display-lg">Reservá clases, seguí tu cuota y comprá en la tienda.</h1>
+          <p className="font-body text-body-lg text-surface-variant">
+            Si sos del staff, también entrás por aquí para administrar socios, cobros y productos del local.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-gutter-sm pt-gutter-lg border-t border-outline">
+          <ShieldCheck className="w-4 h-4 text-surface-variant" />
+          <span className="font-label text-label-sm text-surface-variant">Autenticación segura con Google</span>
+        </div>
+      </aside>
+
+      <main className="lg:col-span-7 flex items-center justify-center p-gutter-xl">
+        <section className="w-full max-w-md bg-surface border border-outline-variant rounded-md p-gutter-xl flex flex-col gap-gutter-lg">
+          <header className="flex flex-col gap-gutter-sm">
+            <h2 className="font-headline text-headline-lg text-on-surface">Ingresá a {gymName}</h2>
+            <p className="font-body text-body-md text-on-surface-variant">Usá tu cuenta de Google para entrar.</p>
+          </header>
+
+          {error && (
+            <div className="rounded-md bg-error-container text-on-error-container px-gutter-md py-3 font-body text-body-md">{error}</div>
           )}
-          <span>{loading ? 'Redirigiendo...' : 'Continuar con Google'}</span>
-        </button>
-      </div>
+
+          <button
+            onClick={handleClick}
+            disabled={loading}
+            className="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-3 rounded bg-surface border border-outline-variant text-on-surface font-label text-label-lg hover:bg-surface-container-low transition-colors duration-120 disabled:opacity-60"
+          >
+            {loading ? (
+              <div className="w-5 h-5 border-2 border-outline-variant border-t-primary rounded-full animate-spin" />
+            ) : (
+              <GoogleIcon className="w-5 h-5" />
+            )}
+            <span>{loading ? 'Redirigiendo...' : 'Continuar con Google'}</span>
+          </button>
+
+          <footer className="pt-gutter-md border-t border-outline-variant flex items-center justify-between gap-gutter-sm">
+            <span className="font-body text-body-md text-on-surface-variant">OAuth 2.0</span>
+            <Lock className="w-4 h-4 text-on-surface-variant" />
+          </footer>
+        </section>
+      </main>
     </div>
   );
 };
