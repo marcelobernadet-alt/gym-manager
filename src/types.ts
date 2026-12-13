@@ -68,9 +68,24 @@ export interface ClassSession {
   end_time: string;
   capacity: number;
   location: string | null;
+  schedule_id: string | null;
   created_at: string;
   gym_classes?: GymClass;
   booked_count?: number;
+}
+
+// Recurring weekly slot: weekday 0 = domingo ... 6 = sábado (igual que Date#getDay()).
+// Se mantiene para siempre hasta que el dueño lo edite o lo borre; un job corre
+// todos los días para ir generando las próximas semanas de gm_class_sessions.
+export interface ClassSchedule {
+  id: string;
+  class_id: string;
+  weekday: number;
+  start_time: string;
+  capacity: number;
+  location: string | null;
+  is_active: boolean;
+  created_at: string;
 }
 
 export type BookingStatus = 'booked' | 'cancelled' | 'attended' | 'no_show';

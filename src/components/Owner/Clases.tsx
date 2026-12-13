@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { Plus, Trash2, Clock, Users } from 'lucide-react';
-import { useGymClasses, useClassSessions } from '../../hooks/useClasses';
+import { Plus, Trash2, Clock, Users, CalendarDays } from 'lucide-react';
+import { useGymClasses, useClassSessions, useClassSchedules } from '../../hooks/useClasses';
 import { Modal } from '../ui/Modal';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Spinner } from '../ui/Spinner';
@@ -8,6 +8,19 @@ import { Spinner } from '../ui/Spinner';
 const COLORS = ['#0F6A00', '#007BB5', '#B45309', '#BA1A1A', '#A3276B', '#426836'];
 
 const EMPTY_CLASS = { name: '', description: '', instructor_name: '', duration_min: 60, category: '', color: COLORS[0] };
+
+// weekday sigue la convención de Date#getDay(): 0 = domingo ... 6 = sábado.
+const WEEKDAYS: { value: number; label: string }[] = [
+  { value: 1, label: 'Lunes' },
+  { value: 2, label: 'Martes' },
+  { value: 3, label: 'Miércoles' },
+  { value: 4, label: 'Jueves' },
+  { value: 5, label: 'Viernes' },
+  { value: 6, label: 'Sábado' },
+  { value: 0, label: 'Domingo' }
+];
+
+const EMPTY_SLOT = { time: '', capacity: '15', location: '' };
 
 export const Clases: React.FC = () => {
   const { classes, loading, createClass, deleteClass } = useGymClasses();
@@ -17,14 +30,16 @@ export const Clases: React.FC = () => {
     d.setDate(d.getDate() + 30);
     return d;
   }, []);
-  const { sessions, createSession, deleteSession } = useClassSessions(from, to);
+  const { sessions, deleteSession } = useClassSessions(from, to);
+  const { schedules, createSchedule, deleteSchedule } = useClassSchedules();
 
   const [newClassOpen, setNewClassOpen] = useState(false);
   const [newClass, setNewClass] = useState(EMPTY_CLASS);
   const [scheduleFor, setScheduleFor] = useState<string | null>(null);
-  const [newSession, setNewSession] = useState({ date: '', time: '', capacity: '15', location: '' });
-  const [deleteTarget, setDeleteTarget] = useState<{ type: 'class' | 'session'; id: string } | null>(null);
+  const [newSlot, setNewSlot] = useState({ weekday: 1, ...EMPTY_SLOT });
+  const [deleteTarget, setDeleteTarget] = useState<{ type: 'class' | 'session' | 'schedule'; id: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [savingSlot, setSavingSlot] = useState(false);
 
   const handleCreateClass = async () => {
     if (!newClass.name) return;
@@ -33,29 +48,32 @@ export const Clases: React.FC = () => {
     setNewClassOpen(false);
   };
 
-  const handleCreateSession = async () => {
-    const cls = classes.find((c) => c.id === scheduleFor);
-    if (!cls || !newSession.date || !newSession.time) return;
+  const handleAddSlot = async () => {
+    if (!scheduleFor || !newSlot.time) return;
     setError(null);
-    const start = new Date(`${newSession.date}T${newSession.time}:00`);
-    const end = new Date(start.getTime() + cls.duration_min * 60000);
+    setSavingSlot(true);
     try {
-      await createSession({
-        class_id: cls.id,
-        start_time: start.toISOString(),
-        end_time: end.toISOString(),
-        capacity: Number(newSession.capacity) || 15,
-        location: newSession.location || null
+      await createSchedule({
+        class_id: scheduleFor,
+        weekday: newSlot.weekday,
+        start_time: `${newSlot.time}:00`,
+        capacity: Number(newSlot.capacity) || 15,
+        location: newSlot.location || null,
+        is_active: true
       });
-      setScheduleFor(null);
-      setNewSession({ date: '', time: '', capacity: '15', location: '' });
+      setNewSlot({ weekday: newSlot.weekday, ...EMPTY_SLOT });
     } catch {
-      setError('No se pudo programar la clase.');
+      setError('No se pudo guardar el horario.');
+    } finally {
+      setSavingSlot(false);
     }
   };
 
   const sessionsByClass = (classId: string) =>
     sessions.filter((s) => s.class_id === classId).sort((a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime());
+
+  const schedulesByClass = (classId: string) =>
+    [...schedules.filter((s) => s.class_id === classId)].sort((a, b) => a.weekday - b.weekday || a.start_time.localeCompare(b.start_time));
 
   return (
     <div className="flex flex-col gap-gutter-lg">
@@ -94,9 +112,10 @@ export const Clases: React.FC = () => {
                 <div className="flex items-center gap-gutter-sm">
                   <button
                     onClick={() => setScheduleFor(cls.id)}
-                    className="px-3 py-1.5 rounded bg-surface border border-outline-variant font-label text-label-sm text-on-surface hover:bg-surface-container-low"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-surface border border-outline-variant font-label text-label-sm text-on-surface hover:bg-surface-container-low"
                   >
-                    Programar horario
+                    <CalendarDays className="w-3.5 h-3.5" />
+                    Calendario semanal
                   </button>
                   <button
                     onClick={() => setDeleteTarget({ type: 'class', id: cls.id })}
@@ -108,6 +127,21 @@ export const Clases: React.FC = () => {
               </div>
 
               <div className="mt-gutter-sm flex flex-wrap gap-gutter-sm">
+                {schedulesByClass(cls.id).map((s) => (
+                  <div
+                    key={s.id}
+                    className="flex items-center gap-1.5 bg-secondary-container text-on-secondary-container rounded-full px-2.5 py-1 font-label text-label-sm"
+                  >
+                    <CalendarDays className="w-3.5 h-3.5" />
+                    {WEEKDAYS.find((w) => w.value === s.weekday)?.label} {s.start_time.slice(0, 5)}
+                  </div>
+                ))}
+                {schedulesByClass(cls.id).length === 0 && (
+                  <p className="font-body text-body-md text-on-surface-variant">Sin horarios recurrentes todavía.</p>
+                )}
+              </div>
+
+              <div className="mt-gutter-sm flex flex-wrap gap-gutter-sm">
                 {sessionsByClass(cls.id).map((s) => (
                   <div key={s.id} className="flex items-center gap-2 bg-surface-container-low rounded px-2.5 py-1.5 font-body text-body-md text-on-surface">
                     <Clock className="w-3.5 h-3.5 text-on-surface-variant" />
@@ -116,12 +150,12 @@ export const Clases: React.FC = () => {
                       <Users className="w-3.5 h-3.5" />
                       {s.booked_count ?? 0}/{s.capacity}
                     </span>
-                    <button onClick={() => setDeleteTarget({ type: 'session', id: s.id })} className="text-on-surface-variant hover:text-error">
+                    <button onClick={() => setDeleteTarget({ type: 'session', id: s.id })} className="text-on-surface-variant hover:text-error" title="Cancelar esta clase puntual">
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 ))}
-                {sessionsByClass(cls.id).length === 0 && <p className="font-body text-body-md text-on-surface-variant">Sin horarios programados.</p>}
+                {sessionsByClass(cls.id).length === 0 && <p className="font-body text-body-md text-on-surface-variant">Sin próximas clases programadas.</p>}
               </div>
             </div>
           ))}
@@ -191,65 +225,119 @@ export const Clases: React.FC = () => {
         </div>
       </Modal>
 
-      <Modal open={!!scheduleFor} onClose={() => setScheduleFor(null)} title="Programar horario">
+      <Modal
+        open={!!scheduleFor}
+        onClose={() => {
+          setScheduleFor(null);
+          setError(null);
+        }}
+        title="Calendario semanal"
+        maxWidth="max-w-lg"
+      >
         <div className="flex flex-col gap-gutter-md">
-          <div className="grid grid-cols-2 gap-gutter-md">
-            <label className="flex flex-col gap-1.5">
-              <span className="font-label text-label-sm text-on-surface-variant">Fecha</span>
-              <input
-                type="date"
-                value={newSession.date}
-                onChange={(e) => setNewSession((p) => ({ ...p, date: e.target.value }))}
-                className="w-full rounded bg-surface border border-outline-variant px-3 py-2 font-body text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
-              />
-            </label>
-            <label className="flex flex-col gap-1.5">
-              <span className="font-label text-label-sm text-on-surface-variant">Hora</span>
-              <input
-                type="time"
-                value={newSession.time}
-                onChange={(e) => setNewSession((p) => ({ ...p, time: e.target.value }))}
-                className="w-full rounded bg-surface border border-outline-variant px-3 py-2 font-body text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
-              />
-            </label>
+          <p className="font-body text-body-sm text-on-surface-variant">
+            Elegí el día y la hora de cada clase. Queda guardado para siempre: se van a seguir generando turnos todas las semanas hasta que vos lo cambies o lo borres.
+          </p>
+
+          <div className="flex flex-col gap-gutter-sm">
+            {WEEKDAYS.map((day) => {
+              const daySlots = scheduleFor
+                ? schedulesByClass(scheduleFor).filter((s) => s.weekday === day.value)
+                : [];
+              return (
+                <div key={day.value} className="flex items-start gap-gutter-sm">
+                  <span className="w-24 pt-2 shrink-0 font-label text-label-md text-on-surface">{day.label}</span>
+                  <div className="flex-1 flex flex-wrap gap-1.5">
+                    {daySlots.map((s) => (
+                      <div
+                        key={s.id}
+                        className="flex items-center gap-1.5 bg-surface-container-low rounded px-2.5 py-1.5 font-mono text-mono-sm text-on-surface"
+                      >
+                        {s.start_time.slice(0, 5)}
+                        <span className="text-on-surface-variant">· cupo {s.capacity}</span>
+                        {s.location && <span className="text-on-surface-variant">· {s.location}</span>}
+                        <button
+                          onClick={() => setDeleteTarget({ type: 'schedule', id: s.id })}
+                          className="text-on-surface-variant hover:text-error"
+                          aria-label="Eliminar horario"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                    {daySlots.length === 0 && <span className="pt-2 font-body text-body-sm text-on-surface-variant">Sin clase</span>}
+                  </div>
+                </div>
+              );
+            })}
           </div>
-          <div className="grid grid-cols-2 gap-gutter-md">
-            <label className="flex flex-col gap-1.5">
-              <span className="font-label text-label-sm text-on-surface-variant">Cupo</span>
-              <input
-                type="number"
-                value={newSession.capacity}
-                onChange={(e) => setNewSession((p) => ({ ...p, capacity: e.target.value }))}
-                className="w-full rounded bg-surface border border-outline-variant px-3 py-2 font-mono text-mono-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
-              />
-            </label>
-            <label className="flex flex-col gap-1.5">
-              <span className="font-label text-label-sm text-on-surface-variant">Sala / Ubicación</span>
-              <input
-                value={newSession.location}
-                onChange={(e) => setNewSession((p) => ({ ...p, location: e.target.value }))}
-                className="w-full rounded bg-surface border border-outline-variant px-3 py-2 font-body text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
-              />
-            </label>
+
+          <div className="flex flex-col gap-gutter-sm pt-gutter-sm border-t border-outline-variant">
+            <h3 className="font-title text-title-md text-on-surface">Agregar horario</h3>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-gutter-sm">
+              <label className="flex flex-col gap-1.5 col-span-2 sm:col-span-1">
+                <span className="font-label text-label-sm text-on-surface-variant">Día</span>
+                <select
+                  value={newSlot.weekday}
+                  onChange={(e) => setNewSlot((p) => ({ ...p, weekday: Number(e.target.value) }))}
+                  className="w-full rounded bg-surface border border-outline-variant px-3 py-2 font-body text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
+                >
+                  {WEEKDAYS.map((d) => (
+                    <option key={d.value} value={d.value}>
+                      {d.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1.5">
+                <span className="font-label text-label-sm text-on-surface-variant">Hora</span>
+                <input
+                  type="time"
+                  value={newSlot.time}
+                  onChange={(e) => setNewSlot((p) => ({ ...p, time: e.target.value }))}
+                  className="w-full rounded bg-surface border border-outline-variant px-3 py-2 font-body text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
+                />
+              </label>
+              <label className="flex flex-col gap-1.5">
+                <span className="font-label text-label-sm text-on-surface-variant">Cupo</span>
+                <input
+                  type="number"
+                  value={newSlot.capacity}
+                  onChange={(e) => setNewSlot((p) => ({ ...p, capacity: e.target.value }))}
+                  className="w-full rounded bg-surface border border-outline-variant px-3 py-2 font-mono text-mono-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
+                />
+              </label>
+              <label className="flex flex-col gap-1.5">
+                <span className="font-label text-label-sm text-on-surface-variant">Sala</span>
+                <input
+                  value={newSlot.location}
+                  onChange={(e) => setNewSlot((p) => ({ ...p, location: e.target.value }))}
+                  className="w-full rounded bg-surface border border-outline-variant px-3 py-2 font-body text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
+                />
+              </label>
+            </div>
+            {error && <div className="rounded-md bg-error-container text-on-error-container px-gutter-md py-3 font-body text-body-md">{error}</div>}
+            <button
+              onClick={handleAddSlot}
+              disabled={!newSlot.time || savingSlot}
+              className="w-full inline-flex items-center justify-center gap-gutter-sm py-2.5 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-container disabled:opacity-60"
+            >
+              <Plus className="w-[18px] h-[18px]" />
+              {savingSlot ? 'Guardando...' : 'Agregar horario'}
+            </button>
           </div>
-          {error && <div className="rounded-md bg-error-container text-on-error-container px-gutter-md py-3 font-body text-body-md">{error}</div>}
-          <button
-            onClick={handleCreateSession}
-            disabled={!newSession.date || !newSession.time}
-            className="w-full py-2.5 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-container disabled:opacity-60"
-          >
-            Programar
-          </button>
         </div>
       </Modal>
 
       <ConfirmDialog
         open={!!deleteTarget}
-        title={deleteTarget?.type === 'class' ? 'Eliminar clase' : 'Eliminar horario'}
+        title={deleteTarget?.type === 'class' ? 'Eliminar clase' : deleteTarget?.type === 'schedule' ? 'Eliminar horario recurrente' : 'Cancelar clase'}
         message={
           deleteTarget?.type === 'class'
             ? 'Se eliminará la clase y todos sus horarios programados. Esta acción no se puede deshacer.'
-            : 'Se eliminará este horario y las reservas asociadas.'
+            : deleteTarget?.type === 'schedule'
+              ? 'Se deja de generar este horario todas las semanas. Las clases ya reservadas por socios no se cancelan.'
+              : 'Se cancelará esta clase puntual y las reservas asociadas.'
         }
         danger
         confirmLabel="Eliminar"
@@ -257,6 +345,7 @@ export const Clases: React.FC = () => {
         onConfirm={async () => {
           if (!deleteTarget) return;
           if (deleteTarget.type === 'class') await deleteClass(deleteTarget.id);
+          else if (deleteTarget.type === 'schedule') await deleteSchedule(deleteTarget.id);
           else await deleteSession(deleteTarget.id);
           setDeleteTarget(null);
         }}

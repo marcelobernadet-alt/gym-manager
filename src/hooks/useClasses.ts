@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
-import type { ClassSession, GymClass } from '../types';
+import type { ClassSchedule, ClassSession, GymClass } from '../types';
 
 export function useGymClasses() {
   const [classes, setClasses] = useState<GymClass[]>([]);
@@ -85,4 +85,51 @@ export function useClassSessions(from: Date, to: Date) {
   };
 
   return { sessions, loading, refresh, createSession, deleteSession };
+}
+
+// Horarios semanales recurrentes: se crean una vez y quedan para siempre hasta
+// que el dueño los edite o los borre. Un cron job en la base de datos genera
+// todos los días las próximas 8 semanas de sesiones a partir de estas reglas.
+export function useClassSchedules() {
+  const [schedules, setSchedules] = useState<ClassSchedule[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    const { data, error } = await supabase.from('gm_class_schedules').select('*').order('weekday').order('start_time');
+    if (error) console.error(error);
+    setSchedules((data as ClassSchedule[]) ?? []);
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
+
+  const regenerateSessions = async () => {
+    const { error } = await supabase.rpc('gm_generate_class_sessions', { p_weeks_ahead: 8 });
+    if (error) throw error;
+  };
+
+  const createSchedule = async (input: Omit<ClassSchedule, 'id' | 'created_at'>) => {
+    const { error } = await supabase.from('gm_class_schedules').insert(input);
+    if (error) throw error;
+    await regenerateSessions();
+    await refresh();
+  };
+
+  const updateSchedule = async (id: string, input: Partial<ClassSchedule>) => {
+    const { error } = await supabase.from('gm_class_schedules').update(input).eq('id', id);
+    if (error) throw error;
+    await regenerateSessions();
+    await refresh();
+  };
+
+  const deleteSchedule = async (id: string) => {
+    const { error } = await supabase.from('gm_class_schedules').delete().eq('id', id);
+    if (error) throw error;
+    await refresh();
+  };
+
+  return { schedules, loading, refresh, createSchedule, updateSchedule, deleteSchedule };
 }
