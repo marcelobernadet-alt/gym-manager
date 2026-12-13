@@ -16,7 +16,17 @@ export function latestMembership(m: MemberRow): Membership | undefined {
 }
 
 export function dueStatus(membership: Membership | undefined): DueStatus {
-  if (!membership || !membership.end_date || membership.status === 'cancelled') return 'sin_plan';
+  if (!membership || membership.status === 'cancelled') return 'sin_plan';
+
+  // Bono plans (session-count based) have no fixed expiry date — their
+  // "due" status is driven by how many sessions are left instead.
+  if (membership.sessions_remaining !== null) {
+    if (membership.sessions_remaining <= 0) return 'vencida';
+    if (membership.sessions_remaining <= 2) return 'por_vencer';
+    return 'al_dia';
+  }
+
+  if (!membership.end_date) return 'sin_plan';
   const end = new Date(membership.end_date);
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -55,8 +65,7 @@ export function useMembers() {
     email: string;
     dni?: string;
     phone?: string;
-    plan_name?: string;
-    plan_price?: number;
+    plan?: { id: string; name: string; price: number };
   }) => {
     const { data: profile, error: profileError } = await supabase
       .from('gm_profiles')
@@ -66,10 +75,10 @@ export function useMembers() {
     if (profileError) throw profileError;
 
     let membership: Membership | null = null;
-    if (input.plan_name) {
+    if (input.plan) {
       const { data, error: membershipError } = await supabase
         .from('gm_memberships')
-        .insert({ client_id: profile.id, plan_name: input.plan_name, price: input.plan_price ?? 0 })
+        .insert({ client_id: profile.id, plan_id: input.plan.id, plan_name: input.plan.name, price: input.plan.price })
         .select()
         .single();
       if (membershipError) throw membershipError;

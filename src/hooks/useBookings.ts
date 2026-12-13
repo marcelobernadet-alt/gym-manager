@@ -30,13 +30,13 @@ export function useMyBookings(clientId: string | undefined) {
 
   const book = async (sessionId: string) => {
     if (!clientId) throw new Error('No hay usuario autenticado');
-    const { error } = await supabase.from('gm_bookings').insert({ session_id: sessionId, client_id: clientId });
+    const { error } = await supabase.rpc('gm_book_class', { p_session_id: sessionId });
     if (error) throw error;
     await refresh();
   };
 
   const cancel = async (bookingId: string) => {
-    const { error } = await supabase.from('gm_bookings').update({ status: 'cancelled' }).eq('id', bookingId);
+    const { error } = await supabase.rpc('gm_cancel_booking', { p_booking_id: bookingId });
     if (error) throw error;
     await refresh();
   };

@@ -212,9 +212,15 @@ export const FichaSocio: React.FC<{
               {membership && <span className="font-mono text-mono-md text-primary tabular-nums">$ {membership.price.toLocaleString('es-AR')} / mes</span>}
             </article>
             <article className="bg-surface border border-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-1">
-              <span className="font-label text-label-sm text-on-surface-variant">Próximo vencimiento</span>
+              <span className="font-label text-label-sm text-on-surface-variant">
+                {membership?.sessions_remaining !== null && membership?.sessions_remaining !== undefined ? 'Turnos restantes' : 'Próximo vencimiento'}
+              </span>
               <p className="font-headline text-headline-md text-on-surface tabular-nums">
-                {membership?.end_date ? new Date(membership.end_date).toLocaleDateString('es-AR') : '—'}
+                {membership?.sessions_remaining !== null && membership?.sessions_remaining !== undefined
+                  ? membership.sessions_remaining
+                  : membership?.end_date
+                    ? new Date(membership.end_date).toLocaleDateString('es-AR')
+                    : '—'}
               </p>
             </article>
             <article className="bg-surface border border-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-1">

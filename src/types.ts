@@ -23,14 +23,28 @@ export interface Profile {
 
 export type MembershipStatus = 'active' | 'expired' | 'paused' | 'cancelled';
 
+// session_count null = unlimited monthly plan (billed by date). A number makes
+// it a "bono": that many classes, decremented per booking, no fixed expiry.
+export interface Plan {
+  id: string;
+  name: string;
+  price: number;
+  session_count: number | null;
+  is_active: boolean;
+  created_at: string;
+}
+
 export interface Membership {
   id: string;
   client_id: string;
+  plan_id: string | null;
   plan_name: string;
   price: number;
   status: MembershipStatus;
   start_date: string;
   end_date: string | null;
+  sessions_remaining: number | null;
+  low_sessions_notified_at: string | null;
   created_at: string;
 }
 

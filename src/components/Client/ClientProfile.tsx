@@ -64,6 +64,11 @@ export const ClientProfile: React.FC = () => {
         <div className="bg-surface border border-outline-variant rounded-md p-gutter-lg">
           <p className="font-label text-label-sm text-on-surface-variant mb-1">Cuota mensual</p>
           <p className="font-title text-title-md text-on-surface">{membership.plan_name}</p>
+          {membership.sessions_remaining !== null && (
+            <p className="font-body text-body-md text-on-surface-variant mt-1">
+              {membership.sessions_remaining} {membership.sessions_remaining === 1 ? 'turno disponible' : 'turnos disponibles'}
+            </p>
+          )}
           <p className="font-body text-body-md text-on-surface-variant mt-1 capitalize">{membership.status}</p>
         </div>
       )}

@@ -1,13 +1,15 @@
 import React, { useMemo, useState } from 'react';
-import { UserPlus, Search, X } from 'lucide-react';
+import { UserPlus, Search, X, Settings, Pencil, Trash2, Plus } from 'lucide-react';
 import { useMembers, latestMembership, dueStatus, type MemberRow, type DueStatus } from '../../hooks/useMembers';
 import { useOrders } from '../../hooks/useOrders';
-import { MEMBERSHIP_PLANS } from '../../lib/plans';
-import type { PaymentMethod, SaleLine, Order } from '../../types';
+import { usePlans } from '../../hooks/usePlans';
+import type { PaymentMethod, SaleLine, Order, Plan } from '../../types';
 import { PasarelaMercadoPago } from './PasarelaMercadoPago';
 import { Comprobante } from './Comprobante';
 import { FichaSocio } from './FichaSocio';
 import { Spinner } from '../ui/Spinner';
+import { Modal } from '../ui/Modal';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 
 const STATUS_LABEL: Record<DueStatus, string> = {
   al_dia: 'Al día',
@@ -23,7 +25,13 @@ const STATUS_CLASS: Record<DueStatus, string> = {
   sin_plan: 'bg-surface-container-low text-on-surface-variant'
 };
 
-const EMPTY_NEW_MEMBER = { full_name: '', email: '', dni: '', phone: '', plan_name: MEMBERSHIP_PLANS[0].name, plan_price: String(MEMBERSHIP_PLANS[0].price) };
+const EMPTY_NEW_MEMBER = { full_name: '', email: '', dni: '', phone: '', plan_id: '', plan_price: '' };
+
+const EMPTY_PLAN_FORM = { id: '', name: '', price: '', session_count: '', is_active: true };
+
+function planLabel(plan: Plan): string {
+  return plan.session_count != null ? `${plan.name} (bono de ${plan.session_count})` : plan.name;
+}
 
 type View =
   | { type: 'list' }
@@ -34,6 +42,8 @@ type View =
 export const SociosCobros: React.FC = () => {
   const { members, loading, addMember } = useMembers();
   const { orders, charge, getOrder } = useOrders({ all: true });
+  const { plans, createPlan, updatePlan, deletePlan } = usePlans({ includeInactive: true });
+  const activePlans = useMemo(() => plans.filter((p) => p.is_active), [plans]);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'por_vencer' | 'vencida'>('all');
   const [altaOpen, setAltaOpen] = useState(false);
@@ -41,6 +51,12 @@ export const SociosCobros: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<View>({ type: 'list' });
+
+  const [plansOpen, setPlansOpen] = useState(false);
+  const [planForm, setPlanForm] = useState(EMPTY_PLAN_FORM);
+  const [planSaving, setPlanSaving] = useState(false);
+  const [planError, setPlanError] = useState<string | null>(null);
+  const [deletingPlan, setDeletingPlan] = useState<Plan | null>(null);
 
   const rows = useMemo(
     () =>
@@ -78,13 +94,15 @@ export const SociosCobros: React.FC = () => {
     setSaving(true);
     setError(null);
     try {
+      const selectedPlan = activePlans.find((p) => p.id === newMember.plan_id);
       const { profile, membership } = await addMember({
         full_name: newMember.full_name,
         email: newMember.email,
         dni: newMember.dni || undefined,
         phone: newMember.phone || undefined,
-        plan_name: newMember.plan_name || undefined,
-        plan_price: newMember.plan_price ? Number(newMember.plan_price) : undefined
+        plan: selectedPlan
+          ? { id: selectedPlan.id, name: selectedPlan.name, price: newMember.plan_price ? Number(newMember.plan_price) : selectedPlan.price }
+          : undefined
       });
       setNewMember(EMPTY_NEW_MEMBER);
       setAltaOpen(false);
@@ -95,6 +113,60 @@ export const SociosCobros: React.FC = () => {
       setError(err?.message?.includes('duplicate') ? 'Ya existe un socio con ese email.' : 'No se pudo crear el socio.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const resetPlanForm = () => {
+    setPlanForm(EMPTY_PLAN_FORM);
+    setPlanError(null);
+  };
+
+  const startEditPlan = (plan: Plan) => {
+    setPlanForm({
+      id: plan.id,
+      name: plan.name,
+      price: String(plan.price),
+      session_count: plan.session_count != null ? String(plan.session_count) : '',
+      is_active: plan.is_active
+    });
+    setPlanError(null);
+  };
+
+  const handleSavePlan = async () => {
+    if (!planForm.name || !planForm.price) {
+      setPlanError('Nombre y precio son obligatorios.');
+      return;
+    }
+    setPlanSaving(true);
+    setPlanError(null);
+    try {
+      const input = {
+        name: planForm.name,
+        price: Number(planForm.price),
+        session_count: planForm.session_count ? Number(planForm.session_count) : null,
+        is_active: planForm.is_active
+      };
+      if (planForm.id) {
+        await updatePlan(planForm.id, input);
+      } else {
+        await createPlan(input);
+      }
+      resetPlanForm();
+    } catch {
+      setPlanError('No se pudo guardar el plan.');
+    } finally {
+      setPlanSaving(false);
+    }
+  };
+
+  const handleDeletePlan = async () => {
+    if (!deletingPlan) return;
+    try {
+      await deletePlan(deletingPlan.id);
+    } catch {
+      setPlanError('No se pudo eliminar el plan. Puede tener socios asociados.');
+    } finally {
+      setDeletingPlan(null);
     }
   };
 
@@ -140,13 +212,25 @@ export const SociosCobros: React.FC = () => {
           <h1 className="font-headline text-headline-lg text-on-surface">Socios y cobros mensuales</h1>
           <p className="font-body text-body-md text-on-surface-variant">Administrá el padrón de socios, registrá altas y cobrá cuotas vencidas.</p>
         </div>
-        <button
-          onClick={() => setAltaOpen((v) => !v)}
-          className="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-2.5 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-container transition-colors duration-120"
-        >
-          <UserPlus className="w-[18px] h-[18px]" />
-          Dar de alta socio
-        </button>
+        <div className="flex items-center gap-gutter-sm">
+          <button
+            onClick={() => {
+              resetPlanForm();
+              setPlansOpen(true);
+            }}
+            className="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-2.5 rounded bg-surface border border-outline-variant text-on-surface font-label text-label-lg hover:bg-surface-container-low transition-colors duration-120"
+          >
+            <Settings className="w-[18px] h-[18px]" />
+            Gestionar planes
+          </button>
+          <button
+            onClick={() => setAltaOpen((v) => !v)}
+            className="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-2.5 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-container transition-colors duration-120"
+          >
+            <UserPlus className="w-[18px] h-[18px]" />
+            Dar de alta socio
+          </button>
+        </div>
       </div>
 
       <section className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
@@ -228,21 +312,21 @@ export const SociosCobros: React.FC = () => {
               />
             </label>
             <label className="md:col-span-2 flex flex-col gap-1.5">
-              <span className="font-label text-label-lg text-on-surface">Plan mensual</span>
+              <span className="font-label text-label-lg text-on-surface">Plan</span>
               <select
-                value={newMember.plan_name}
+                value={newMember.plan_id}
                 onChange={(e) => {
-                  const plan = MEMBERSHIP_PLANS.find((p) => p.name === e.target.value);
-                  setNewMember((p) => ({ ...p, plan_name: e.target.value, plan_price: plan ? String(plan.price) : p.plan_price }));
+                  const plan = activePlans.find((p) => p.id === e.target.value);
+                  setNewMember((p) => ({ ...p, plan_id: e.target.value, plan_price: plan ? String(plan.price) : '' }));
                 }}
                 className="w-full rounded bg-surface border border-outline-variant px-3 py-2 font-body text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
               >
-                {MEMBERSHIP_PLANS.map((p) => (
-                  <option key={p.name} value={p.name}>
-                    {p.name} — $ {p.price.toLocaleString('es-AR')}/mes
+                <option value="">Sin plan por ahora</option>
+                {activePlans.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {planLabel(p)} — $ {p.price.toLocaleString('es-AR')}
                   </option>
                 ))}
-                <option value="">Sin plan por ahora</option>
               </select>
             </label>
             <label className="flex flex-col gap-1.5">
@@ -251,7 +335,7 @@ export const SociosCobros: React.FC = () => {
                 type="number"
                 value={newMember.plan_price}
                 onChange={(e) => setNewMember((p) => ({ ...p, plan_price: e.target.value }))}
-                disabled={!newMember.plan_name}
+                disabled={!newMember.plan_id}
                 className="w-full rounded bg-surface border border-outline-variant px-3 py-2 font-mono text-mono-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none disabled:opacity-50"
               />
             </label>
@@ -260,7 +344,7 @@ export const SociosCobros: React.FC = () => {
               disabled={saving}
               className="md:col-span-1 w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-2.5 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-container disabled:opacity-60"
             >
-              {saving ? 'Guardando...' : newMember.plan_name ? 'Registrar y cobrar' : 'Dar de alta'}
+              {saving ? 'Guardando...' : newMember.plan_id ? 'Registrar y cobrar' : 'Dar de alta'}
             </button>
           </div>
 
@@ -311,7 +395,7 @@ export const SociosCobros: React.FC = () => {
                   <th className="px-gutter-md py-3 font-label text-label-sm text-on-surface-variant">Socio</th>
                   <th className="px-gutter-md py-3 font-label text-label-sm text-on-surface-variant">DNI</th>
                   <th className="px-gutter-md py-3 font-label text-label-sm text-on-surface-variant">Plan mensual</th>
-                  <th className="px-gutter-md py-3 font-label text-label-sm text-on-surface-variant">Vencimiento</th>
+                  <th className="px-gutter-md py-3 font-label text-label-sm text-on-surface-variant">Vencimiento / turnos</th>
                   <th className="px-gutter-md py-3 font-label text-label-sm text-on-surface-variant">Estado</th>
                   <th className="px-gutter-md py-3 font-label text-label-sm text-on-surface-variant">Importe</th>
                   <th className="px-gutter-md py-3 font-label text-label-sm text-on-surface-variant text-right">Acción</th>
@@ -327,7 +411,11 @@ export const SociosCobros: React.FC = () => {
                     <td className="px-gutter-md py-3.5 font-mono text-mono-md text-on-surface-variant tabular-nums">{member.dni || '—'}</td>
                     <td className="px-gutter-md py-3.5 font-body text-body-md text-on-surface">{membership?.plan_name || '—'}</td>
                     <td className="px-gutter-md py-3.5 font-mono text-mono-md text-on-surface-variant tabular-nums">
-                      {membership?.end_date ? new Date(membership.end_date).toLocaleDateString('es-AR') : '—'}
+                      {membership?.sessions_remaining !== null && membership?.sessions_remaining !== undefined
+                        ? `${membership.sessions_remaining} turnos`
+                        : membership?.end_date
+                          ? new Date(membership.end_date).toLocaleDateString('es-AR')
+                          : '—'}
                     </td>
                     <td className="px-gutter-md py-3.5">
                       <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full font-label text-label-sm ${STATUS_CLASS[status]}`}>
@@ -370,6 +458,120 @@ export const SociosCobros: React.FC = () => {
           </div>
         )}
       </section>
+
+      <Modal open={plansOpen} onClose={() => setPlansOpen(false)} title="Planes del gimnasio" maxWidth="max-w-lg">
+        <div className="flex flex-col gap-gutter-md">
+          <div className="flex flex-col gap-gutter-sm">
+            {plans.map((plan) => (
+              <div
+                key={plan.id}
+                className={`flex items-center justify-between gap-gutter-md rounded-md border border-outline-variant px-gutter-md py-3 ${
+                  plan.is_active ? 'bg-surface' : 'bg-surface-container-low opacity-70'
+                }`}
+              >
+                <div>
+                  <p className="font-title text-title-md text-on-surface">{planLabel(plan)}</p>
+                  <p className="font-body text-body-sm text-on-surface-variant">
+                    $ {plan.price.toLocaleString('es-AR')} {plan.session_count == null ? '/ mes' : ''}
+                    {!plan.is_active && ' · Inactivo'}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    onClick={() => startEditPlan(plan)}
+                    aria-label="Editar plan"
+                    className="inline-flex items-center justify-center w-8 h-8 rounded text-on-surface-variant hover:bg-surface-container-low"
+                  >
+                    <Pencil className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={() => setDeletingPlan(plan)}
+                    aria-label="Eliminar plan"
+                    className="inline-flex items-center justify-center w-8 h-8 rounded text-error hover:bg-error-container"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+            {plans.length === 0 && <p className="font-body text-body-md text-on-surface-variant">Todavía no creaste ningún plan.</p>}
+          </div>
+
+          <div className="flex flex-col gap-gutter-sm pt-gutter-sm border-t border-outline-variant">
+            <h3 className="font-title text-title-md text-on-surface">{planForm.id ? 'Editar plan' : 'Nuevo plan'}</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm">
+              <label className="flex flex-col gap-1.5">
+                <span className="font-label text-label-sm text-on-surface">Nombre *</span>
+                <input
+                  value={planForm.name}
+                  onChange={(e) => setPlanForm((p) => ({ ...p, name: e.target.value }))}
+                  placeholder="Ej. Pase Libre"
+                  className="w-full rounded bg-surface border border-outline-variant px-3 py-2 font-body text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
+                />
+              </label>
+              <label className="flex flex-col gap-1.5">
+                <span className="font-label text-label-sm text-on-surface">Precio *</span>
+                <input
+                  type="number"
+                  value={planForm.price}
+                  onChange={(e) => setPlanForm((p) => ({ ...p, price: e.target.value }))}
+                  className="w-full rounded bg-surface border border-outline-variant px-3 py-2 font-mono text-mono-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
+                />
+              </label>
+              <label className="flex flex-col gap-1.5">
+                <span className="font-label text-label-sm text-on-surface">Turnos (bono)</span>
+                <input
+                  type="number"
+                  value={planForm.session_count}
+                  onChange={(e) => setPlanForm((p) => ({ ...p, session_count: e.target.value }))}
+                  placeholder="Vacío = mensual ilimitado"
+                  className="w-full rounded bg-surface border border-outline-variant px-3 py-2 font-mono text-mono-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
+                />
+              </label>
+            </div>
+            <label className="inline-flex items-center gap-2 w-fit">
+              <input
+                type="checkbox"
+                checked={planForm.is_active}
+                onChange={(e) => setPlanForm((p) => ({ ...p, is_active: e.target.checked }))}
+                className="w-4 h-4"
+              />
+              <span className="font-label text-label-md text-on-surface">Plan activo (visible al dar de alta socios)</span>
+            </label>
+
+            {planError && <div className="rounded-md bg-error-container text-on-error-container px-gutter-md py-2.5 font-body text-body-sm">{planError}</div>}
+
+            <div className="flex gap-gutter-sm">
+              {planForm.id && (
+                <button
+                  onClick={resetPlanForm}
+                  className="flex-1 py-2.5 rounded bg-surface border border-outline-variant text-on-surface font-label text-label-lg hover:bg-surface-container-low"
+                >
+                  Cancelar
+                </button>
+              )}
+              <button
+                onClick={handleSavePlan}
+                disabled={planSaving}
+                className="flex-1 inline-flex items-center justify-center gap-gutter-sm py-2.5 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-container disabled:opacity-60"
+              >
+                <Plus className="w-[18px] h-[18px]" />
+                {planSaving ? 'Guardando...' : planForm.id ? 'Guardar cambios' : 'Crear plan'}
+              </button>
+            </div>
+          </div>
+        </div>
+      </Modal>
+
+      <ConfirmDialog
+        open={!!deletingPlan}
+        title="Eliminar plan"
+        message={`¿Seguro que querés eliminar el plan "${deletingPlan?.name}"? Los socios con este plan no se verán afectados.`}
+        confirmLabel="Eliminar"
+        danger
+        onConfirm={handleDeletePlan}
+        onCancel={() => setDeletingPlan(null)}
+      />
     </div>
   );
 };
