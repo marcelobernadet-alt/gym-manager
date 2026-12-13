@@ -4,6 +4,8 @@ import { useAuth } from '../../context/AuthContext';
 import { useMyMembership } from '../../hooks/useMyMembership';
 import { useMyBookings } from '../../hooks/useBookings';
 import { useOrders } from '../../hooks/useOrders';
+import { dueStatus } from '../../hooks/useMembers';
+import { MembershipAlert } from './MembershipAlert';
 import { supabase } from '../../lib/supabase';
 import { Modal } from '../ui/Modal';
 
@@ -59,6 +61,8 @@ export const ClientProfile: React.FC = () => {
           <Pencil className="w-4 h-4 text-on-surface" />
         </button>
       </div>
+
+      <MembershipAlert membership={membership ?? undefined} status={dueStatus(membership ?? undefined)} />
 
       {membership && (
         <div className="bg-surface border border-outline-variant rounded-md p-gutter-lg">

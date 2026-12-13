@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useMyMembership } from '../../hooks/useMyMembership';
 import { useMyBookings } from '../../hooks/useBookings';
 import { dueStatus } from '../../hooks/useMembers';
+import { MembershipAlert } from './MembershipAlert';
 import type { ClientTab } from './ClientShell';
 import type { DueStatus } from '../../hooks/useMembers';
 
@@ -37,6 +38,8 @@ export const ClientHome: React.FC<{ onNavigate: (tab: ClientTab) => void }> = ({
         <p className="font-body text-body-md text-on-surface-variant">Hola,</p>
         <h1 className="font-headline text-headline-lg text-on-surface">{profile?.full_name || profile?.email}</h1>
       </div>
+
+      <MembershipAlert membership={membership ?? undefined} status={status} />
 
       <div className="bg-surface border border-outline-variant rounded-md p-gutter-lg">
         <div className="flex items-center justify-between mb-1">
