@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { LayoutDashboard, Users, Package, Calendar, LogOut, Dumbbell } from 'lucide-react';
+import { LayoutDashboard, Users, Package, Calendar, LogOut, Dumbbell, Eye } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { OwnerDashboard } from './OwnerDashboard';
 import { SociosCobros } from './SociosCobros';
@@ -15,7 +15,7 @@ const TABS: { id: OwnerTab; label: string; icon: React.ElementType }[] = [
   { id: 'clases', label: 'Clases', icon: Calendar }
 ];
 
-export const OwnerShell: React.FC = () => {
+export const OwnerShell: React.FC<{ onPreviewClient: () => void }> = ({ onPreviewClient }) => {
   const { profile, logout } = useAuth();
   const [tab, setTab] = useState<OwnerTab>('dashboard');
   const initials = (profile?.full_name || profile?.email || '?').charAt(0).toUpperCase();
@@ -58,6 +58,13 @@ export const OwnerShell: React.FC = () => {
                 <p className="font-body text-body-md text-on-surface-variant">Recepción</p>
               </div>
             </div>
+            <button
+              onClick={onPreviewClient}
+              className="hidden sm:inline-flex items-center gap-gutter-xs px-3 py-2 rounded font-label text-label-lg text-on-surface-variant hover:bg-surface-container-low transition-colors duration-120"
+            >
+              <Eye className="w-[18px] h-[18px]" />
+              Ver como socio
+            </button>
             <button
               onClick={logout}
               aria-label="Cerrar sesión"
