@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Dumbbell, Lock, ShieldCheck } from 'lucide-react';
+import { Lock, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 const GoogleIcon: React.FC<{ className?: string }> = ({ className }) => (
@@ -33,9 +33,7 @@ export const LoginScreen: React.FC = () => {
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-background">
       <aside className="hidden lg:flex lg:col-span-5 bg-inverse-surface text-inverse-on-surface p-gutter-xl flex-col justify-between gap-gutter-xl">
         <div className="flex items-center gap-gutter-md">
-          <div className="w-12 h-12 rounded-full bg-primary-container flex items-center justify-center shrink-0">
-            <Dumbbell className="w-6 h-6 text-on-primary-container" />
-          </div>
+          <img src="/logo.png" alt="" className="w-12 h-12 rounded-full shrink-0 object-cover" />
           <div>
             <p className="font-headline text-headline-md">{gymName}</p>
             <p className="font-body text-body-md text-surface-variant">Gestión de gimnasio</p>

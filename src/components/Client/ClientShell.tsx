@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Home, Calendar, ShoppingBag, User, Dumbbell } from 'lucide-react';
+import { Home, Calendar, ShoppingBag, User } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { ClientHome } from './ClientHome';
 import { ClassCalendar } from './ClassCalendar';
@@ -25,9 +25,7 @@ export const ClientShell: React.FC = () => {
     <div className="min-h-screen bg-background pb-24">
       <header className="bg-surface border-b border-outline-variant sticky top-0 z-20 px-gutter-md h-14 flex items-center justify-between max-w-md mx-auto">
         <div className="flex items-center gap-gutter-sm">
-          <div className="w-8 h-8 rounded-full bg-primary-container flex items-center justify-center">
-            <Dumbbell className="w-4 h-4 text-on-primary-container" />
-          </div>
+          <img src="/logo.png" alt="" className="w-8 h-8 rounded-full object-cover" />
           <span className="font-headline text-headline-md text-on-surface">{gymName}</span>
         </div>
         <div className="w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center font-label text-label-sm">{initials}</div>

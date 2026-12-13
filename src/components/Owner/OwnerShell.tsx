@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { LayoutDashboard, Users, Package, Calendar, LogOut, Dumbbell, Eye } from 'lucide-react';
+import { LayoutDashboard, Users, Package, Calendar, LogOut, Eye } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { OwnerDashboard } from './OwnerDashboard';
 import { SociosCobros } from './SociosCobros';
@@ -26,9 +26,7 @@ export const OwnerShell: React.FC<{ onPreviewClient: () => void }> = ({ onPrevie
         <div className="max-w-7xl mx-auto px-page-margin h-16 flex items-center justify-between gap-gutter-lg">
           <div className="flex items-center gap-gutter-lg min-w-0">
             <div className="flex items-center gap-gutter-sm shrink-0">
-              <div className="w-9 h-9 rounded-full bg-primary-container flex items-center justify-center">
-                <Dumbbell className="w-4.5 h-4.5 text-on-primary-container" />
-              </div>
+              <img src="/logo.png" alt="" className="w-9 h-9 rounded-full object-cover" />
               <span className="font-headline text-headline-md text-on-surface hidden sm:inline">Vidafit</span>
             </div>
 
