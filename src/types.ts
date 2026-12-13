@@ -159,3 +159,17 @@ export interface CartLine {
 export type SaleLine =
   | { key: string; kind: 'product'; label: string; amount: number; productId: string; quantity: number }
   | { key: string; kind: 'membership'; label: string; amount: number; membershipId: string };
+
+export type PostMediaType = 'image' | 'video';
+
+// Comunicado de la sección "Comunidad": texto y, opcionalmente, una imagen o
+// un video. Solo el dueño puede publicar; los socios solo pueden verlos.
+export interface CommunityPost {
+  id: string;
+  body: string;
+  media_url: string | null;
+  media_type: PostMediaType | null;
+  created_by: string | null;
+  created_at: string;
+  profiles?: Profile;
+}

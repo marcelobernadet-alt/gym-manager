@@ -1,18 +1,20 @@
 import React, { useState } from 'react';
-import { LayoutDashboard, Users, Package, Calendar, LogOut, Eye } from 'lucide-react';
+import { LayoutDashboard, Users, Package, Calendar, LogOut, Eye, Megaphone } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { OwnerDashboard } from './OwnerDashboard';
 import { SociosCobros } from './SociosCobros';
 import { ProductosFacturacion } from './ProductosFacturacion';
 import { Clases } from './Clases';
+import { Comunidad } from './Comunidad';
 
-type OwnerTab = 'dashboard' | 'socios' | 'productos' | 'clases';
+type OwnerTab = 'dashboard' | 'socios' | 'productos' | 'clases' | 'comunidad';
 
 const TABS: { id: OwnerTab; label: string; icon: React.ElementType }[] = [
   { id: 'dashboard', label: 'Inicio', icon: LayoutDashboard },
   { id: 'socios', label: 'Socios y cobros', icon: Users },
   { id: 'productos', label: 'Productos y facturación', icon: Package },
-  { id: 'clases', label: 'Clases', icon: Calendar }
+  { id: 'clases', label: 'Clases', icon: Calendar },
+  { id: 'comunidad', label: 'Comunidad', icon: Megaphone }
 ];
 
 export const OwnerShell: React.FC<{ onPreviewClient: () => void }> = ({ onPreviewClient }) => {
@@ -79,6 +81,7 @@ export const OwnerShell: React.FC<{ onPreviewClient: () => void }> = ({ onPrevie
         {tab === 'socios' && <SociosCobros />}
         {tab === 'productos' && <ProductosFacturacion />}
         {tab === 'clases' && <Clases />}
+        {tab === 'comunidad' && <Comunidad />}
       </main>
     </div>
   );

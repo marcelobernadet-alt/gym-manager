@@ -1,17 +1,19 @@
 import React, { useState } from 'react';
-import { Home, Calendar, ShoppingBag, User } from 'lucide-react';
+import { Home, Calendar, ShoppingBag, User, Megaphone } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { ClientHome } from './ClientHome';
 import { ClassCalendar } from './ClassCalendar';
 import { Store } from './Store';
 import { ClientProfile } from './ClientProfile';
+import { Comunidad } from './Comunidad';
 
-type ClientTab = 'home' | 'calendar' | 'store' | 'profile';
+type ClientTab = 'home' | 'calendar' | 'store' | 'comunidad' | 'profile';
 
 const TABS: { id: ClientTab; label: string; icon: React.ElementType }[] = [
   { id: 'home', label: 'Inicio', icon: Home },
   { id: 'calendar', label: 'Clases', icon: Calendar },
   { id: 'store', label: 'Tienda', icon: ShoppingBag },
+  { id: 'comunidad', label: 'Comunidad', icon: Megaphone },
   { id: 'profile', label: 'Perfil', icon: User }
 ];
 
@@ -35,16 +37,17 @@ export const ClientShell: React.FC = () => {
         {tab === 'home' && <ClientHome onNavigate={setTab} />}
         {tab === 'calendar' && <ClassCalendar />}
         {tab === 'store' && <Store />}
+        {tab === 'comunidad' && <Comunidad />}
         {tab === 'profile' && <ClientProfile />}
       </div>
 
       <nav className="fixed bottom-0 left-0 right-0 bg-surface border-t border-outline-variant pb-[env(safe-area-inset-bottom)]">
-        <div className="max-w-md mx-auto grid grid-cols-4">
+        <div className="max-w-md mx-auto grid grid-cols-5">
           {TABS.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
               onClick={() => setTab(id)}
-              className={`flex flex-col items-center gap-1 py-3 font-label text-label-sm transition-colors duration-120 ${
+              className={`flex flex-col items-center gap-1 py-3 font-label text-label-sm whitespace-nowrap transition-colors duration-120 ${
                 tab === id ? 'text-primary' : 'text-on-surface-variant'
               }`}
             >
