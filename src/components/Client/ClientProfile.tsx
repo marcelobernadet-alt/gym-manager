@@ -1,15 +1,25 @@
 import React, { useState } from 'react';
-import { LogOut, Pencil, Calendar } from 'lucide-react';
+import { LogOut, Pencil, Calendar, Receipt } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useMyMembership } from '../../hooks/useMyMembership';
 import { useMyBookings } from '../../hooks/useBookings';
+import { useOrders } from '../../hooks/useOrders';
 import { supabase } from '../../lib/supabase';
 import { Modal } from '../ui/Modal';
+
+const PAYMENT_LABEL: Record<string, string> = {
+  mercadopago_qr: 'Mercado Pago QR',
+  mercadopago_card: 'Mercado Pago Tarjeta',
+  mercadopago_link: 'Mercado Pago Link',
+  cash: 'Efectivo',
+  manual: 'Manual'
+};
 
 export const ClientProfile: React.FC = () => {
   const { profile, logout, refreshProfile } = useAuth();
   const { membership } = useMyMembership(profile?.id);
   const { bookings } = useMyBookings(profile?.id);
+  const { orders } = useOrders({ clientId: profile?.id });
   const [editing, setEditing] = useState(false);
   const [fullName, setFullName] = useState(profile?.full_name ?? '');
   const [phone, setPhone] = useState(profile?.phone ?? '');
@@ -76,6 +86,28 @@ export const ClientProfile: React.FC = () => {
                   })}
                 </p>
               </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <p className="font-label text-label-sm text-on-surface-variant mb-gutter-sm">Historial de pagos</p>
+        <div className="flex flex-col gap-gutter-sm">
+          {orders.length === 0 && <p className="font-body text-body-md text-on-surface-variant">Todavía no tenés pagos registrados.</p>}
+          {orders.map((o) => (
+            <div key={o.id} className="bg-surface border border-outline-variant rounded-md p-gutter-sm flex items-center gap-gutter-sm">
+              <Receipt className="w-4 h-4 text-on-surface-variant shrink-0" />
+              <div className="flex-1 min-w-0">
+                <p className="font-body text-body-md text-on-surface truncate">
+                  {(o.order_items ?? []).map((i) => i.description || i.products?.name).filter(Boolean).join(' + ') || '—'}
+                </p>
+                <p className="font-body text-body-md text-on-surface-variant">
+                  {new Date(o.created_at).toLocaleDateString('es-AR')} · {PAYMENT_LABEL[o.payment_method] ?? o.payment_method}
+                  {o.invoice_number ? ` · C 0001-${String(o.invoice_number).padStart(5, '0')}` : ''}
+                </p>
+              </div>
+              <p className="font-mono text-mono-md text-on-surface tabular-nums shrink-0">$ {o.total.toLocaleString('es-AR')}</p>
             </div>
           ))}
         </div>
