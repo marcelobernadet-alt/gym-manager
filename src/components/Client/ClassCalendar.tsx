@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Users, Clock, MapPin, Check } from 'lucide-r
 import { useAuth } from '../../context/AuthContext';
 import { useClassSessions } from '../../hooks/useClasses';
 import { useMyBookings } from '../../hooks/useBookings';
+import { occupancyClass } from '../../lib/occupancy';
 import { Spinner } from '../ui/Spinner';
 
 function startOfWeek(date: Date) {
@@ -120,12 +121,16 @@ export const ClassCalendar: React.FC = () => {
                       const isBooked = myBookingBySession.has(session.id);
                       const full = (session.booked_count ?? 0) >= session.capacity;
                       const busy = busySessionId === session.id;
+                      const occ = occupancyClass(session.booked_count ?? 0, session.capacity);
                       return (
-                        <div key={session.id} className="bg-surface border border-outline-variant rounded-md p-gutter-md flex items-center gap-gutter-md">
+                        <div
+                          key={session.id}
+                          className={`border border-outline-variant rounded-md p-gutter-md flex items-center gap-gutter-md transition-colors duration-120 ${occ || 'bg-surface'}`}
+                        >
                           <div className="w-1.5 self-stretch rounded-full shrink-0" style={{ backgroundColor: cls?.color ?? '#0F6A00' }} />
                           <div className="flex-1 min-w-0">
-                            <p className="font-title text-title-md text-on-surface truncate">{cls?.name}</p>
-                            <div className="flex items-center gap-gutter-sm font-body text-body-md text-on-surface-variant mt-0.5 flex-wrap">
+                            <p className={`font-title text-title-md truncate ${occ ? '' : 'text-on-surface'}`}>{cls?.name}</p>
+                            <div className={`flex items-center gap-gutter-sm font-body text-body-md mt-0.5 flex-wrap ${occ ? 'opacity-90' : 'text-on-surface-variant'}`}>
                               <span className="flex items-center gap-1">
                                 <Clock className="w-3.5 h-3.5" />
                                 {new Date(session.start_time).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}

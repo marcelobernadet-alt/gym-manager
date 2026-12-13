@@ -31,6 +31,11 @@
   --color-warning-container: #fef3c7;
   --color-on-warning-container: #78350f;
 
+  --color-orange: #c2410c;
+  --color-on-orange: #ffffff;
+  --color-orange-container: #ffe4ca;
+  --color-on-orange-container: #7c2d12;
+
   --color-success: #0f6a00;
   --color-on-success: #ffffff;
   --color-success-container: #d1fdbe;

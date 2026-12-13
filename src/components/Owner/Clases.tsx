@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Plus, Trash2, Clock, Users, CalendarDays } from 'lucide-react';
 import { useGymClasses, useClassSessions, useClassSchedules } from '../../hooks/useClasses';
+import { occupancyClass } from '../../lib/occupancy';
 import { Modal } from '../ui/Modal';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Spinner } from '../ui/Spinner';
@@ -142,19 +143,27 @@ export const Clases: React.FC = () => {
               </div>
 
               <div className="mt-gutter-sm flex flex-wrap gap-gutter-sm">
-                {sessionsByClass(cls.id).map((s) => (
-                  <div key={s.id} className="flex items-center gap-2 bg-surface-container-low rounded px-2.5 py-1.5 font-body text-body-md text-on-surface">
-                    <Clock className="w-3.5 h-3.5 text-on-surface-variant" />
-                    {new Date(s.start_time).toLocaleString('es-AR', { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                    <span className="flex items-center gap-1 text-on-surface-variant">
-                      <Users className="w-3.5 h-3.5" />
-                      {s.booked_count ?? 0}/{s.capacity}
-                    </span>
-                    <button onClick={() => setDeleteTarget({ type: 'session', id: s.id })} className="text-on-surface-variant hover:text-error" title="Cancelar esta clase puntual">
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
+                {sessionsByClass(cls.id).map((s) => {
+                  const occ = occupancyClass(s.booked_count ?? 0, s.capacity);
+                  return (
+                    <div
+                      key={s.id}
+                      className={`flex items-center gap-2 rounded px-2.5 py-1.5 font-body text-body-md transition-colors duration-120 ${
+                        occ || 'bg-surface-container-low text-on-surface'
+                      }`}
+                    >
+                      <Clock className="w-3.5 h-3.5 opacity-70" />
+                      {new Date(s.start_time).toLocaleString('es-AR', { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                      <span className="flex items-center gap-1 opacity-80">
+                        <Users className="w-3.5 h-3.5" />
+                        {s.booked_count ?? 0}/{s.capacity}
+                      </span>
+                      <button onClick={() => setDeleteTarget({ type: 'session', id: s.id })} className="opacity-80 hover:opacity-100 hover:text-error" title="Cancelar esta clase puntual">
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  );
+                })}
                 {sessionsByClass(cls.id).length === 0 && <p className="font-body text-body-md text-on-surface-variant">Sin próximas clases programadas.</p>}
               </div>
             </div>
