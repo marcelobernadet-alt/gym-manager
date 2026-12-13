@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Plus, Trash2, Clock, Users, CalendarDays } from 'lucide-react';
+import { Plus, Trash2, Clock, Users, CalendarDays, ChevronDown } from 'lucide-react';
 import { useGymClasses, useClassSessions, useClassSchedules } from '../../hooks/useClasses';
 import { occupancyClass } from '../../lib/occupancy';
 import { Modal } from '../ui/Modal';
@@ -41,6 +41,16 @@ export const Clases: React.FC = () => {
   const [deleteTarget, setDeleteTarget] = useState<{ type: 'class' | 'session' | 'schedule'; id: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [savingSlot, setSavingSlot] = useState(false);
+  const [expandedUpcoming, setExpandedUpcoming] = useState<Set<string>>(new Set());
+
+  const toggleUpcoming = (classId: string) => {
+    setExpandedUpcoming((prev) => {
+      const next = new Set(prev);
+      if (next.has(classId)) next.delete(classId);
+      else next.add(classId);
+      return next;
+    });
+  };
 
   const handleCreateClass = async () => {
     if (!newClass.name) return;
@@ -97,6 +107,16 @@ export const Clases: React.FC = () => {
   const schedulesByClass = (classId: string) =>
     [...schedules.filter((s) => s.class_id === classId)].sort((a, b) => a.weekday - b.weekday || a.start_time.localeCompare(b.start_time));
 
+  // Agrupa los horarios recurrentes por día para no mostrar una tarjeta por
+  // cada uno (si hay varias horas el mismo día, quedan todas en una sola línea).
+  const groupedSchedulesByClass = (classId: string) => {
+    const byDay = new Map<number, string[]>();
+    for (const s of schedulesByClass(classId)) {
+      byDay.set(s.weekday, [...(byDay.get(s.weekday) ?? []), s.start_time.slice(0, 5)]);
+    }
+    return WEEKDAYS.filter((d) => byDay.has(d.value)).map((d) => ({ day: d, times: byDay.get(d.value)! }));
+  };
+
   return (
     <div className="flex flex-col gap-gutter-lg">
       <div className="flex items-center justify-between gap-gutter-md">
@@ -148,45 +168,64 @@ export const Clases: React.FC = () => {
                 </div>
               </div>
 
-              <div className="mt-gutter-sm flex flex-wrap gap-gutter-sm">
-                {schedulesByClass(cls.id).map((s) => (
-                  <div
-                    key={s.id}
-                    className="flex items-center gap-1.5 bg-secondary-container text-on-secondary-container rounded-full px-2.5 py-1 font-label text-label-sm"
-                  >
-                    <CalendarDays className="w-3.5 h-3.5" />
-                    {WEEKDAYS.find((w) => w.value === s.weekday)?.label} {s.start_time.slice(0, 5)}
+              <div className="mt-gutter-sm flex flex-col gap-1">
+                {groupedSchedulesByClass(cls.id).map(({ day, times }) => (
+                  <div key={day.value} className="flex items-center gap-1.5 w-fit bg-secondary-container text-on-secondary-container rounded px-2.5 py-1">
+                    <CalendarDays className="w-3.5 h-3.5 shrink-0" />
+                    <span className="font-label text-label-sm">{day.label}</span>
+                    <span className="font-mono text-mono-sm">{times.join(' · ')}</span>
                   </div>
                 ))}
-                {schedulesByClass(cls.id).length === 0 && (
+                {groupedSchedulesByClass(cls.id).length === 0 && (
                   <p className="font-body text-body-md text-on-surface-variant">Sin horarios recurrentes todavía.</p>
                 )}
               </div>
 
-              <div className="mt-gutter-sm flex flex-wrap gap-gutter-sm">
-                {sessionsByClass(cls.id).map((s) => {
-                  const occ = occupancyClass(s.booked_count ?? 0, s.capacity);
-                  return (
-                    <div
-                      key={s.id}
-                      className={`flex items-center gap-2 rounded px-2.5 py-1.5 font-body text-body-md transition-colors duration-120 ${
-                        occ || 'bg-surface-container-low text-on-surface'
-                      }`}
+              {(() => {
+                const upcoming = sessionsByClass(cls.id);
+                const isOpen = expandedUpcoming.has(cls.id);
+                return (
+                  <div className="mt-gutter-sm">
+                    <button
+                      onClick={() => toggleUpcoming(cls.id)}
+                      disabled={upcoming.length === 0}
+                      className="flex items-center gap-1.5 font-label text-label-sm text-on-surface-variant hover:text-on-surface disabled:hover:text-on-surface-variant"
                     >
-                      <Clock className="w-3.5 h-3.5 opacity-70" />
-                      {new Date(s.start_time).toLocaleString('es-AR', { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                      <span className="flex items-center gap-1 opacity-80">
-                        <Users className="w-3.5 h-3.5" />
-                        {s.booked_count ?? 0}/{s.capacity}
-                      </span>
-                      <button onClick={() => setDeleteTarget({ type: 'session', id: s.id })} className="opacity-80 hover:opacity-100 hover:text-error" title="Cancelar esta clase puntual">
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  );
-                })}
-                {sessionsByClass(cls.id).length === 0 && <p className="font-body text-body-md text-on-surface-variant">Sin próximas clases programadas.</p>}
-              </div>
+                      <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-120 ${isOpen ? 'rotate-180' : ''}`} />
+                      {upcoming.length === 0 ? 'Sin próximas clases programadas' : `Próximas clases (${upcoming.length})`}
+                    </button>
+                    {isOpen && upcoming.length > 0 && (
+                      <div className="mt-gutter-sm max-h-56 overflow-y-auto flex flex-wrap content-start gap-gutter-sm pr-1">
+                        {upcoming.map((s) => {
+                          const occ = occupancyClass(s.booked_count ?? 0, s.capacity);
+                          return (
+                            <div
+                              key={s.id}
+                              className={`flex items-center gap-2 rounded px-2.5 py-1.5 font-body text-body-md transition-colors duration-120 ${
+                                occ || 'bg-surface-container-low text-on-surface'
+                              }`}
+                            >
+                              <Clock className="w-3.5 h-3.5 opacity-70" />
+                              {new Date(s.start_time).toLocaleString('es-AR', { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                              <span className="flex items-center gap-1 opacity-80">
+                                <Users className="w-3.5 h-3.5" />
+                                {s.booked_count ?? 0}/{s.capacity}
+                              </span>
+                              <button
+                                onClick={() => setDeleteTarget({ type: 'session', id: s.id })}
+                                className="opacity-80 hover:opacity-100 hover:text-error"
+                                title="Cancelar esta clase puntual"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           ))}
           {classes.length === 0 && <p className="font-body text-body-md text-on-surface-variant py-6 text-center">Todavía no creaste ninguna clase.</p>}
