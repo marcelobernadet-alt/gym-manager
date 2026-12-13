@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { UserPlus, Search, X, Settings, Pencil, Trash2, Plus } from 'lucide-react';
+import { UserPlus, Search, X, Settings, Pencil, Trash2, Plus, RotateCcw } from 'lucide-react';
 import { useMembers, latestMembership, dueStatus, type MemberRow, type DueStatus } from '../../hooks/useMembers';
 import { useOrders } from '../../hooks/useOrders';
 import { usePlans } from '../../hooks/usePlans';
@@ -40,17 +40,18 @@ type View =
   | { type: 'comprobante'; order: Order };
 
 export const SociosCobros: React.FC = () => {
-  const { members, loading, addMember } = useMembers();
+  const { members, loading, addMember, archiveMember, restoreMember } = useMembers();
   const { orders, charge, getOrder } = useOrders({ all: true });
   const { plans, createPlan, updatePlan, deletePlan } = usePlans({ includeInactive: true });
   const activePlans = useMemo(() => plans.filter((p) => p.is_active), [plans]);
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<'all' | 'por_vencer' | 'vencida'>('all');
+  const [filter, setFilter] = useState<'all' | 'por_vencer' | 'vencida' | 'no_socios'>('all');
   const [altaOpen, setAltaOpen] = useState(false);
   const [newMember, setNewMember] = useState(EMPTY_NEW_MEMBER);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<View>({ type: 'list' });
+  const [archivingMember, setArchivingMember] = useState<MemberRow | null>(null);
 
   const [plansOpen, setPlansOpen] = useState(false);
   const [planForm, setPlanForm] = useState(EMPTY_PLAN_FORM);
@@ -58,25 +59,43 @@ export const SociosCobros: React.FC = () => {
   const [planError, setPlanError] = useState<string | null>(null);
   const [deletingPlan, setDeletingPlan] = useState<Plan | null>(null);
 
+  const activeMembers = useMemo(() => members.filter((m) => !m.archived_at), [members]);
+  const archivedMembers = useMemo(() => members.filter((m) => m.archived_at), [members]);
+
   const rows = useMemo(
     () =>
-      members.map((m) => {
+      activeMembers.map((m) => {
         const membership = latestMembership(m);
         return { member: m, membership, status: dueStatus(membership) };
       }),
-    [members]
+    [activeMembers]
   );
+
+  const matchesQuery = (m: MemberRow) => {
+    if (!query) return true;
+    const q = query.toLowerCase();
+    return m.full_name?.toLowerCase().includes(q) || m.dni?.includes(q) || m.email.toLowerCase().includes(q);
+  };
 
   const filtered = rows.filter((r) => {
     if (filter !== 'all' && r.status !== filter) return false;
-    if (!query) return true;
-    const q = query.toLowerCase();
-    return r.member.full_name?.toLowerCase().includes(q) || r.member.dni?.includes(q) || r.member.email.toLowerCase().includes(q);
+    return matchesQuery(r.member);
   });
+
+  const filteredArchived = archivedMembers.filter(matchesQuery);
 
   const activeCount = rows.filter((r) => r.status === 'al_dia' || r.status === 'por_vencer').length;
   const porVencerCount = rows.filter((r) => r.status === 'por_vencer').length;
   const vencidaCount = rows.filter((r) => r.status === 'vencida');
+
+  const handleConfirmArchive = async () => {
+    if (!archivingMember) return;
+    try {
+      await archiveMember(archivingMember.id);
+    } finally {
+      setArchivingMember(null);
+    }
+  };
   const monthStart = useMemo(() => {
     const d = new Date();
     d.setDate(1);
@@ -238,7 +257,7 @@ export const SociosCobros: React.FC = () => {
           <span className="font-title text-title-md text-on-surface-variant">Socios activos</span>
           <div>
             <p className="font-headline text-display-lg text-on-surface tabular-nums">{activeCount}</p>
-            <p className="font-body text-body-md text-on-surface-variant">{members.length} en el padrón total</p>
+            <p className="font-body text-body-md text-on-surface-variant">{activeMembers.length} en el padrón total</p>
           </div>
         </article>
         <article className="bg-surface border border-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-sm">
@@ -368,7 +387,8 @@ export const SociosCobros: React.FC = () => {
             {([
               ['all', `Todos (${rows.length})`],
               ['por_vencer', `Por vencer (${porVencerCount})`],
-              ['vencida', `Vencidas (${vencidaCount.length})`]
+              ['vencida', `Vencidas (${vencidaCount.length})`],
+              ['no_socios', `No socios (${archivedMembers.length})`]
             ] as const).map(([id, label]) => (
               <button
                 key={id}
@@ -386,6 +406,48 @@ export const SociosCobros: React.FC = () => {
         {loading ? (
           <div className="py-12 flex justify-center">
             <Spinner />
+          </div>
+        ) : filter === 'no_socios' ? (
+          <div className="bg-surface border border-outline-variant rounded-md overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead className="bg-surface-container-low border-b border-outline-variant">
+                <tr>
+                  <th className="px-gutter-md py-3 font-label text-label-sm text-on-surface-variant">Socio</th>
+                  <th className="px-gutter-md py-3 font-label text-label-sm text-on-surface-variant">Email</th>
+                  <th className="px-gutter-md py-3 font-label text-label-sm text-on-surface-variant">Teléfono</th>
+                  <th className="px-gutter-md py-3 font-label text-label-sm text-on-surface-variant">Fecha de baja</th>
+                  <th className="px-gutter-md py-3 font-label text-label-sm text-on-surface-variant text-right">Acción</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-outline-variant">
+                {filteredArchived.map((member) => (
+                  <tr key={member.id} className="hover:bg-surface-container-low transition-colors duration-120">
+                    <td className="px-gutter-md py-3.5 font-title text-title-md text-on-surface">{member.full_name || '(sin nombre)'}</td>
+                    <td className="px-gutter-md py-3.5 font-body text-body-md text-on-surface-variant">{member.email}</td>
+                    <td className="px-gutter-md py-3.5 font-body text-body-md text-on-surface-variant">{member.phone || '—'}</td>
+                    <td className="px-gutter-md py-3.5 font-mono text-mono-md text-on-surface-variant tabular-nums">
+                      {member.archived_at ? new Date(member.archived_at).toLocaleDateString('es-AR') : '—'}
+                    </td>
+                    <td className="px-gutter-md py-3.5 text-right">
+                      <button
+                        onClick={() => restoreMember(member.id)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-surface border border-outline-variant text-on-surface font-label text-label-sm hover:bg-surface-container-low"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        Reactivar
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+                {filteredArchived.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="px-gutter-md py-8 text-center font-body text-body-md text-on-surface-variant">
+                      No hay socios dados de baja.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
           </div>
         ) : (
           <div className="bg-surface border border-outline-variant rounded-md overflow-x-auto">
@@ -426,23 +488,32 @@ export const SociosCobros: React.FC = () => {
                       {membership ? `$ ${membership.price.toLocaleString('es-AR')}` : '—'}
                     </td>
                     <td className="px-gutter-md py-3.5 text-right">
-                      {membership && (status === 'vencida' || status === 'por_vencer') ? (
+                      <div className="inline-flex items-center gap-1.5">
+                        {membership && (status === 'vencida' || status === 'por_vencer') ? (
+                          <button
+                            onClick={() => goToPasarela(member.full_name || member.email, member.id, membership.id, membership.plan_name, membership.price)}
+                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded font-label text-label-sm hover:opacity-90 ${
+                              status === 'vencida' ? 'bg-mercadopago text-on-mercadopago' : 'bg-primary text-on-primary'
+                            }`}
+                          >
+                            {status === 'vencida' ? 'Cobrar cuota' : 'Renovar cuota'}
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => setView({ type: 'ficha', memberId: member.id })}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-surface border border-outline-variant text-on-surface font-label text-label-sm hover:bg-surface-container-low"
+                          >
+                            Ver ficha
+                          </button>
+                        )}
                         <button
-                          onClick={() => goToPasarela(member.full_name || member.email, member.id, membership.id, membership.plan_name, membership.price)}
-                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded font-label text-label-sm hover:opacity-90 ${
-                            status === 'vencida' ? 'bg-mercadopago text-on-mercadopago' : 'bg-primary text-on-primary'
-                          }`}
+                          onClick={() => setArchivingMember(member)}
+                          aria-label="Eliminar socio"
+                          className="inline-flex items-center justify-center w-8 h-8 rounded text-on-surface-variant hover:bg-error-container hover:text-on-error-container"
                         >
-                          {status === 'vencida' ? 'Cobrar cuota' : 'Renovar cuota'}
+                          <Trash2 className="w-4 h-4" />
                         </button>
-                      ) : (
-                        <button
-                          onClick={() => setView({ type: 'ficha', memberId: member.id })}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-surface border border-outline-variant text-on-surface font-label text-label-sm hover:bg-surface-container-low"
-                        >
-                          Ver ficha
-                        </button>
-                      )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -571,6 +642,16 @@ export const SociosCobros: React.FC = () => {
         danger
         onConfirm={handleDeletePlan}
         onCancel={() => setDeletingPlan(null)}
+      />
+
+      <ConfirmDialog
+        open={!!archivingMember}
+        title="Eliminar socio"
+        message={`¿Seguro que querés eliminar a "${archivingMember?.full_name || archivingMember?.email}"? Dejará de aparecer en el padrón de socios, pero sus datos y su historial se guardan en "No socios" para poder contactarlo más adelante.`}
+        confirmLabel="Eliminar"
+        danger
+        onConfirm={handleConfirmArchive}
+        onCancel={() => setArchivingMember(null)}
       />
     </div>
   );

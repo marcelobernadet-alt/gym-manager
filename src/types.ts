@@ -18,6 +18,7 @@ export interface Profile {
   health_coverage: string | null;
   emergency_contact: string | null;
   notes: string | null;
+  archived_at: string | null;
   created_at: string;
 }
 

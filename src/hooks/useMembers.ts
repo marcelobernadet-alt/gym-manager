@@ -95,6 +95,21 @@ export function useMembers() {
     await refresh();
   };
 
+  // Soft delete: keeps the member's history (memberships, bookings, orders)
+  // intact and just moves them out of the active roster, so they can be
+  // contacted and reactivated later without losing anything.
+  const archiveMember = async (id: string) => {
+    const { error } = await supabase.from('gm_profiles').update({ archived_at: new Date().toISOString() }).eq('id', id);
+    if (error) throw error;
+    await refresh();
+  };
+
+  const restoreMember = async (id: string) => {
+    const { error } = await supabase.from('gm_profiles').update({ archived_at: null }).eq('id', id);
+    if (error) throw error;
+    await refresh();
+  };
+
   const addMembership = async (clientId: string, input: Omit<Membership, 'id' | 'client_id' | 'created_at'>) => {
     const { error } = await supabase.from('gm_memberships').insert({ ...input, client_id: clientId });
     if (error) throw error;
@@ -107,5 +122,5 @@ export function useMembers() {
     await refresh();
   };
 
-  return { members, loading, refresh, addMember, updateMember, addMembership, updateMembership };
+  return { members, loading, refresh, addMember, updateMember, addMembership, updateMembership, archiveMember, restoreMember };
 }
