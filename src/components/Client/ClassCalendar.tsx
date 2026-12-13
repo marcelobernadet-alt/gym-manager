@@ -58,7 +58,7 @@ export const ClassCalendar: React.FC = () => {
     } catch (err: any) {
       if (err?.message?.includes('duplicate')) {
         setError('Ya tenés un lugar reservado en esta clase.');
-      } else if (err?.message?.includes('turnos disponibles')) {
+      } else if (err?.message) {
         setError(err.message);
       } else {
         setError('No se pudo completar la acción.');

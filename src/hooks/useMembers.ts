@@ -15,25 +15,33 @@ export function latestMembership(m: MemberRow): Membership | undefined {
   return [...(m.memberships ?? [])].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())[0];
 }
 
+const STATUS_RANK: Record<DueStatus, number> = { sin_plan: -1, al_dia: 0, por_vencer: 1, vencida: 2 };
+
 export function dueStatus(membership: Membership | undefined): DueStatus {
   if (!membership || membership.status === 'cancelled') return 'sin_plan';
 
-  // Bono plans (session-count based) have no fixed expiry date — their
-  // "due" status is driven by how many sessions are left instead.
+  let sessionStatus: DueStatus | null = null;
   if (membership.sessions_remaining !== null) {
-    if (membership.sessions_remaining <= 0) return 'vencida';
-    if (membership.sessions_remaining <= 2) return 'por_vencer';
-    return 'al_dia';
+    if (membership.sessions_remaining <= 0) sessionStatus = 'vencida';
+    else if (membership.sessions_remaining <= 2) sessionStatus = 'por_vencer';
+    else sessionStatus = 'al_dia';
   }
 
-  if (!membership.end_date) return 'sin_plan';
-  const end = new Date(membership.end_date);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const diffDays = Math.round((end.getTime() - today.getTime()) / 86400000);
-  if (diffDays < 0) return 'vencida';
-  if (diffDays <= 7) return 'por_vencer';
-  return 'al_dia';
+  let dateStatus: DueStatus | null = null;
+  if (membership.end_date) {
+    const end = new Date(membership.end_date);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const diffDays = Math.round((end.getTime() - today.getTime()) / 86400000);
+    if (diffDays < 0) dateStatus = 'vencida';
+    else if (diffDays <= 7) dateStatus = 'por_vencer';
+    else dateStatus = 'al_dia';
+  }
+
+  if (sessionStatus === null && dateStatus === null) return 'sin_plan';
+  if (sessionStatus === null) return dateStatus!;
+  if (dateStatus === null) return sessionStatus;
+  return STATUS_RANK[sessionStatus] >= STATUS_RANK[dateStatus] ? sessionStatus : dateStatus;
 }
 
 // Owner-only: the full roster of members plus their membership history.

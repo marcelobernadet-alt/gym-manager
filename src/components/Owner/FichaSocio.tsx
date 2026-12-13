@@ -205,22 +205,22 @@ export const FichaSocio: React.FC<{
         </section>
 
         <section className="lg:col-span-7 flex flex-col gap-gutter-md">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md items-stretch">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch">
             <article className="bg-surface border border-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-1">
               <span className="font-label text-label-sm text-on-surface-variant">Plan contratado</span>
               <p className="font-headline text-headline-md text-on-surface">{membership?.plan_name || '—'}</p>
               {membership && <span className="font-mono text-mono-md text-primary tabular-nums">$ {membership.price.toLocaleString('es-AR')} / mes</span>}
             </article>
+            {membership?.sessions_remaining !== null && membership?.sessions_remaining !== undefined && (
+              <article className="bg-surface border border-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-1">
+                <span className="font-label text-label-sm text-on-surface-variant">Turnos restantes</span>
+                <p className="font-headline text-headline-md text-on-surface tabular-nums">{membership.sessions_remaining}</p>
+              </article>
+            )}
             <article className="bg-surface border border-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-1">
-              <span className="font-label text-label-sm text-on-surface-variant">
-                {membership?.sessions_remaining !== null && membership?.sessions_remaining !== undefined ? 'Turnos restantes' : 'Próximo vencimiento'}
-              </span>
+              <span className="font-label text-label-sm text-on-surface-variant">Próximo vencimiento</span>
               <p className="font-headline text-headline-md text-on-surface tabular-nums">
-                {membership?.sessions_remaining !== null && membership?.sessions_remaining !== undefined
-                  ? membership.sessions_remaining
-                  : membership?.end_date
-                    ? new Date(membership.end_date).toLocaleDateString('es-AR')
-                    : '—'}
+                {membership?.end_date ? new Date(membership.end_date).toLocaleDateString('es-AR') : '—'}
               </p>
             </article>
             <article className="bg-surface border border-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-1">

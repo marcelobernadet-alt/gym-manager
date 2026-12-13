@@ -8,22 +8,44 @@ import type { DueStatus } from '../../hooks/useMembers';
 export const MembershipAlert: React.FC<{ membership: Membership | undefined; status: DueStatus }> = ({ membership, status }) => {
   if (!membership || (status !== 'por_vencer' && status !== 'vencida')) return null;
 
-  const isBono = membership.sessions_remaining !== null;
-  let message: string;
+  const reasons: string[] = [];
 
-  if (isBono) {
-    message =
-      status === 'vencida'
-        ? 'Te quedaste sin turnos en tu bono. Renovalo en recepción para poder seguir reservando clases.'
-        : `Te ${membership.sessions_remaining === 1 ? 'queda' : 'quedan'} ${membership.sessions_remaining} ${
-            membership.sessions_remaining === 1 ? 'turno' : 'turnos'
-          } en tu bono. Renovalo pronto para no quedarte sin clases.`;
+  if (membership.sessions_remaining !== null) {
+    if (membership.sessions_remaining <= 0) {
+      reasons.push('te quedaste sin turnos en tu bono');
+    } else if (membership.sessions_remaining <= 2) {
+      reasons.push(
+        `te ${membership.sessions_remaining === 1 ? 'queda' : 'quedan'} ${membership.sessions_remaining} ${
+          membership.sessions_remaining === 1 ? 'turno' : 'turnos'
+        } en tu bono`
+      );
+    }
+  }
+
+  if (membership.end_date) {
+    const end = new Date(membership.end_date);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const diffDays = Math.round((end.getTime() - today.getTime()) / 86400000);
+    const endLabel = end.toLocaleDateString('es-AR');
+    if (diffDays < 0) {
+      reasons.push(`tu cuota venció el ${endLabel}`);
+    } else if (diffDays <= 7) {
+      reasons.push(`tu cuota vence el ${endLabel}`);
+    }
+  }
+
+  let message: string;
+  if (reasons.length === 0) {
+    message = 'Tu cuota está por vencer. Renovala en recepción para seguir entrenando sin interrupciones.';
   } else {
-    const endLabel = membership.end_date ? new Date(membership.end_date).toLocaleDateString('es-AR') : '';
-    message =
+    const joined = reasons.join(' y ');
+    const sentence = joined.charAt(0).toUpperCase() + joined.slice(1);
+    message = `${sentence}. ${
       status === 'vencida'
-        ? `Tu cuota venció${endLabel ? ` el ${endLabel}` : ''}. Renovala en recepción para volver a reservar clases.`
-        : `Tu cuota vence${endLabel ? ` el ${endLabel}` : ' pronto'}. Renovala para seguir entrenando sin interrupciones.`;
+        ? 'Renovala en recepción para poder seguir reservando clases.'
+        : 'Renovala pronto para seguir entrenando sin interrupciones.'
+    }`;
   }
 
   const danger = status === 'vencida';

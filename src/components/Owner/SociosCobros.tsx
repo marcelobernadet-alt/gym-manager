@@ -473,11 +473,16 @@ export const SociosCobros: React.FC = () => {
                     <td className="px-gutter-md py-3.5 font-mono text-mono-md text-on-surface-variant tabular-nums">{member.dni || '—'}</td>
                     <td className="px-gutter-md py-3.5 font-body text-body-md text-on-surface">{membership?.plan_name || '—'}</td>
                     <td className="px-gutter-md py-3.5 font-mono text-mono-md text-on-surface-variant tabular-nums">
-                      {membership?.sessions_remaining !== null && membership?.sessions_remaining !== undefined
-                        ? `${membership.sessions_remaining} turnos`
-                        : membership?.end_date
-                          ? new Date(membership.end_date).toLocaleDateString('es-AR')
-                          : '—'}
+                      {membership?.sessions_remaining !== null && membership?.sessions_remaining !== undefined ? (
+                        <>
+                          {membership.sessions_remaining} turnos
+                          {membership?.end_date && <span className="block text-mono-sm">hasta {new Date(membership.end_date).toLocaleDateString('es-AR')}</span>}
+                        </>
+                      ) : membership?.end_date ? (
+                        new Date(membership.end_date).toLocaleDateString('es-AR')
+                      ) : (
+                        '—'
+                      )}
                     </td>
                     <td className="px-gutter-md py-3.5">
                       <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full font-label text-label-sm ${STATUS_CLASS[status]}`}>
