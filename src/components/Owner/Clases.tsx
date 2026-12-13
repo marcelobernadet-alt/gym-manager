@@ -21,7 +21,7 @@ const WEEKDAYS: { value: number; label: string }[] = [
   { value: 0, label: 'Domingo' }
 ];
 
-const EMPTY_SLOT = { time: '', capacity: '15', location: '' };
+const EMPTY_BATCH = { weekdays: [] as number[], timeInput: '', times: [] as string[], capacity: '15', location: '' };
 
 export const Clases: React.FC = () => {
   const { classes, loading, createClass, deleteClass } = useGymClasses();
@@ -32,12 +32,12 @@ export const Clases: React.FC = () => {
     return d;
   }, []);
   const { sessions, deleteSession } = useClassSessions(from, to);
-  const { schedules, createSchedule, deleteSchedule } = useClassSchedules();
+  const { schedules, createSchedules, deleteSchedule } = useClassSchedules();
 
   const [newClassOpen, setNewClassOpen] = useState(false);
   const [newClass, setNewClass] = useState(EMPTY_CLASS);
   const [scheduleFor, setScheduleFor] = useState<string | null>(null);
-  const [newSlot, setNewSlot] = useState({ weekday: 1, ...EMPTY_SLOT });
+  const [batch, setBatch] = useState(EMPTY_BATCH);
   const [deleteTarget, setDeleteTarget] = useState<{ type: 'class' | 'session' | 'schedule'; id: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [savingSlot, setSavingSlot] = useState(false);
@@ -49,22 +49,43 @@ export const Clases: React.FC = () => {
     setNewClassOpen(false);
   };
 
-  const handleAddSlot = async () => {
-    if (!scheduleFor || !newSlot.time) return;
+  const toggleBatchWeekday = (value: number) => {
+    setBatch((p) => ({ ...p, weekdays: p.weekdays.includes(value) ? p.weekdays.filter((d) => d !== value) : [...p.weekdays, value] }));
+  };
+
+  const addBatchTime = () => {
+    if (!batch.timeInput || batch.times.includes(batch.timeInput)) return;
+    setBatch((p) => ({ ...p, times: [...p.times, p.timeInput].sort(), timeInput: '' }));
+  };
+
+  const removeBatchTime = (time: string) => {
+    setBatch((p) => ({ ...p, times: p.times.filter((t) => t !== time) }));
+  };
+
+  // Crea el cruce de todos los días seleccionados x todas las horas seleccionadas,
+  // salteando las combinaciones que ya existen para esta clase.
+  const handleAddBatch = async () => {
+    if (!scheduleFor || batch.weekdays.length === 0 || batch.times.length === 0) return;
     setError(null);
     setSavingSlot(true);
     try {
-      await createSchedule({
-        class_id: scheduleFor,
-        weekday: newSlot.weekday,
-        start_time: `${newSlot.time}:00`,
-        capacity: Number(newSlot.capacity) || 15,
-        location: newSlot.location || null,
-        is_active: true
-      });
-      setNewSlot({ weekday: newSlot.weekday, ...EMPTY_SLOT });
+      const existing = schedulesByClass(scheduleFor);
+      const inputs = batch.weekdays.flatMap((weekday) =>
+        batch.times
+          .filter((time) => !existing.some((s) => s.weekday === weekday && s.start_time.slice(0, 5) === time))
+          .map((time) => ({
+            class_id: scheduleFor,
+            weekday,
+            start_time: `${time}:00`,
+            capacity: Number(batch.capacity) || 15,
+            location: batch.location || null,
+            is_active: true
+          }))
+      );
+      await createSchedules(inputs);
+      setBatch((p) => ({ ...EMPTY_BATCH, capacity: p.capacity, location: p.location }));
     } catch {
-      setError('No se pudo guardar el horario.');
+      setError('No se pudieron guardar los horarios.');
     } finally {
       setSavingSlot(false);
     }
@@ -239,6 +260,7 @@ export const Clases: React.FC = () => {
         onClose={() => {
           setScheduleFor(null);
           setError(null);
+          setBatch(EMPTY_BATCH);
         }}
         title="Calendario semanal"
         maxWidth="max-w-lg"
@@ -282,57 +304,91 @@ export const Clases: React.FC = () => {
           </div>
 
           <div className="flex flex-col gap-gutter-sm pt-gutter-sm border-t border-outline-variant">
-            <h3 className="font-title text-title-md text-on-surface">Agregar horario</h3>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-gutter-sm">
-              <label className="flex flex-col gap-1.5 col-span-2 sm:col-span-1">
-                <span className="font-label text-label-sm text-on-surface-variant">Día</span>
-                <select
-                  value={newSlot.weekday}
-                  onChange={(e) => setNewSlot((p) => ({ ...p, weekday: Number(e.target.value) }))}
-                  className="w-full rounded bg-surface border border-outline-variant px-3 py-2 font-body text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
-                >
-                  {WEEKDAYS.map((d) => (
-                    <option key={d.value} value={d.value}>
-                      {d.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="flex flex-col gap-1.5">
-                <span className="font-label text-label-sm text-on-surface-variant">Hora</span>
+            <h3 className="font-title text-title-md text-on-surface">Agregar horarios</h3>
+            <p className="font-body text-body-sm text-on-surface-variant">
+              Elegí uno o más días y una o más horas: se crea un horario para cada combinación.
+            </p>
+
+            <div className="flex flex-col gap-1.5">
+              <span className="font-label text-label-sm text-on-surface-variant">Días</span>
+              <div className="flex flex-wrap gap-1.5">
+                {WEEKDAYS.map((d) => (
+                  <button
+                    key={d.value}
+                    type="button"
+                    onClick={() => toggleBatchWeekday(d.value)}
+                    className={`px-3 py-1.5 rounded-full font-label text-label-sm transition-colors duration-120 ${
+                      batch.weekdays.includes(d.value)
+                        ? 'bg-primary text-on-primary'
+                        : 'bg-surface border border-outline-variant text-on-surface-variant hover:bg-surface-container-low'
+                    }`}
+                  >
+                    {d.label.slice(0, 3)}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <span className="font-label text-label-sm text-on-surface-variant">Horas</span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {batch.times.map((t) => (
+                  <div key={t} className="flex items-center gap-1.5 bg-secondary-container text-on-secondary-container rounded-full pl-3 pr-1.5 py-1 font-mono text-mono-sm">
+                    {t}
+                    <button onClick={() => removeBatchTime(t)} aria-label="Quitar hora" className="hover:opacity-70">
+                      ×
+                    </button>
+                  </div>
+                ))}
                 <input
                   type="time"
-                  value={newSlot.time}
-                  onChange={(e) => setNewSlot((p) => ({ ...p, time: e.target.value }))}
-                  className="w-full rounded bg-surface border border-outline-variant px-3 py-2 font-body text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
+                  value={batch.timeInput}
+                  onChange={(e) => setBatch((p) => ({ ...p, timeInput: e.target.value }))}
+                  className="rounded bg-surface border border-outline-variant px-3 py-1.5 font-body text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
                 />
-              </label>
+                <button
+                  type="button"
+                  onClick={addBatchTime}
+                  disabled={!batch.timeInput}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-surface border border-outline-variant font-label text-label-sm text-on-surface hover:bg-surface-container-low disabled:opacity-50"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Hora
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-gutter-sm">
               <label className="flex flex-col gap-1.5">
                 <span className="font-label text-label-sm text-on-surface-variant">Cupo</span>
                 <input
                   type="number"
-                  value={newSlot.capacity}
-                  onChange={(e) => setNewSlot((p) => ({ ...p, capacity: e.target.value }))}
+                  value={batch.capacity}
+                  onChange={(e) => setBatch((p) => ({ ...p, capacity: e.target.value }))}
                   className="w-full rounded bg-surface border border-outline-variant px-3 py-2 font-mono text-mono-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
                 />
               </label>
               <label className="flex flex-col gap-1.5">
                 <span className="font-label text-label-sm text-on-surface-variant">Sala</span>
                 <input
-                  value={newSlot.location}
-                  onChange={(e) => setNewSlot((p) => ({ ...p, location: e.target.value }))}
+                  value={batch.location}
+                  onChange={(e) => setBatch((p) => ({ ...p, location: e.target.value }))}
                   className="w-full rounded bg-surface border border-outline-variant px-3 py-2 font-body text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
                 />
               </label>
             </div>
             {error && <div className="rounded-md bg-error-container text-on-error-container px-gutter-md py-3 font-body text-body-md">{error}</div>}
             <button
-              onClick={handleAddSlot}
-              disabled={!newSlot.time || savingSlot}
+              onClick={handleAddBatch}
+              disabled={batch.weekdays.length === 0 || batch.times.length === 0 || savingSlot}
               className="w-full inline-flex items-center justify-center gap-gutter-sm py-2.5 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-container disabled:opacity-60"
             >
               <Plus className="w-[18px] h-[18px]" />
-              {savingSlot ? 'Guardando...' : 'Agregar horario'}
+              {savingSlot
+                ? 'Guardando...'
+                : batch.weekdays.length && batch.times.length
+                  ? `Agregar ${batch.weekdays.length * batch.times.length} horario${batch.weekdays.length * batch.times.length > 1 ? 's' : ''}`
+                  : 'Agregar horarios'}
             </button>
           </div>
         </div>

@@ -118,6 +118,16 @@ export function useClassSchedules() {
     await refresh();
   };
 
+  // Crea varios horarios de una sola vez (p. ej. el cruce de varios días por
+  // varias horas) y regenera las sesiones una sola vez al final.
+  const createSchedules = async (inputs: Omit<ClassSchedule, 'id' | 'created_at'>[]) => {
+    if (inputs.length === 0) return;
+    const { error } = await supabase.from('gm_class_schedules').insert(inputs);
+    if (error) throw error;
+    await regenerateSessions();
+    await refresh();
+  };
+
   const updateSchedule = async (id: string, input: Partial<ClassSchedule>) => {
     const { error } = await supabase.from('gm_class_schedules').update(input).eq('id', id);
     if (error) throw error;
@@ -131,5 +141,5 @@ export function useClassSchedules() {
     await refresh();
   };
 
-  return { schedules, loading, refresh, createSchedule, updateSchedule, deleteSchedule };
+  return { schedules, loading, refresh, createSchedule, createSchedules, updateSchedule, deleteSchedule };
 }
