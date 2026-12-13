@@ -8,6 +8,7 @@ import { dueStatus } from '../../hooks/useMembers';
 import { MembershipAlert } from './MembershipAlert';
 import { supabase } from '../../lib/supabase';
 import { Modal } from '../ui/Modal';
+import type { MembershipStatus } from '../../types';
 
 const PAYMENT_LABEL: Record<string, string> = {
   mercadopago_qr: 'Mercado Pago QR',
@@ -15,6 +16,13 @@ const PAYMENT_LABEL: Record<string, string> = {
   mercadopago_link: 'Mercado Pago Link',
   cash: 'Efectivo',
   manual: 'Manual'
+};
+
+const MEMBERSHIP_STATUS_LABEL: Record<MembershipStatus, string> = {
+  active: 'Activa',
+  expired: 'Vencida',
+  paused: 'Pausada',
+  cancelled: 'Cancelada'
 };
 
 export const ClientProfile: React.FC = () => {
@@ -68,12 +76,18 @@ export const ClientProfile: React.FC = () => {
         <div className="bg-surface border border-outline-variant rounded-md p-gutter-lg">
           <p className="font-label text-label-sm text-on-surface-variant mb-1">Cuota mensual</p>
           <p className="font-title text-title-md text-on-surface">{membership.plan_name}</p>
-          {membership.sessions_remaining !== null && (
+          {membership.sessions_remaining !== null ? (
             <p className="font-body text-body-md text-on-surface-variant mt-1">
               {membership.sessions_remaining} {membership.sessions_remaining === 1 ? 'turno disponible' : 'turnos disponibles'}
             </p>
+          ) : (
+            membership.end_date && (
+              <p className="font-body text-body-md text-on-surface-variant mt-1">
+                Vence el {new Date(membership.end_date).toLocaleDateString('es-AR')}
+              </p>
+            )
           )}
-          <p className="font-body text-body-md text-on-surface-variant mt-1 capitalize">{membership.status}</p>
+          <p className="font-body text-body-md text-on-surface-variant mt-1">{MEMBERSHIP_STATUS_LABEL[membership.status]}</p>
         </div>
       )}
 
