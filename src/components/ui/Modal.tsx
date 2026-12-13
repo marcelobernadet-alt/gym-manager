@@ -1,4 +1,5 @@
 import React from 'react';
+import { X } from 'lucide-react';
 
 export const Modal: React.FC<{
   open: boolean;
@@ -20,7 +21,7 @@ export const Modal: React.FC<{
             aria-label="Cerrar"
             className="inline-flex items-center justify-center w-9 h-9 rounded bg-surface border border-outline-variant text-on-surface-variant hover:bg-surface-container-low transition-colors duration-120"
           >
-            <span className="material-symbols-outlined text-[18px]">close</span>
+            <X size={18} />
           </button>
         </div>
         <div className="p-gutter-lg">{children}</div>

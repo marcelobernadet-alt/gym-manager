@@ -20,23 +20,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [loading, setLoading] = useState(true);
 
   const loadProfile = async (userId: string) => {
-    // The trigger that inserts the profile row runs async right after sign-up,
-    // so the very first load can race it — retry briefly instead of giving up.
-    for (let attempt = 0; attempt < 5; attempt++) {
-      const { data, error } = await supabase
-        .from('gm_profiles')
-        .select('*')
-        .eq('auth_user_id', userId)
-        .maybeSingle();
-      if (data) {
-        setProfile(data as Profile);
-        return;
-      }
-      if (error) {
-        console.error('Error loading profile:', error);
-        break;
-      }
-      await new Promise((r) => setTimeout(r, 400));
+    const { data, error } = await supabase
+      .from('gm_profiles')
+      .select('*')
+      .eq('auth_user_id', userId)
+      .maybeSingle();
+    if (data) {
+      setProfile(data as Profile);
+      return;
+    }
+    if (error) {
+      console.error('Error loading profile:', error);
+      return;
+    }
+    // No profile linked yet: either the signup trigger hasn't landed, or this
+    // auth user already existed (e.g. from the other app sharing this Supabase
+    // project) so the insert trigger never fired. Claim/link it explicitly.
+    const { data: claimed, error: claimError } = await supabase.rpc('gm_claim_profile');
+    if (claimed) {
+      setProfile(claimed as Profile);
+    } else if (claimError) {
+      console.error('Error claiming profile:', claimError);
     }
   };
 
