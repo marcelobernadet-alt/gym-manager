@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { Plus, Pencil, Trash2, Wallet } from 'lucide-react';
+import { Plus, Pencil, Trash2, Wallet, TrendingUp, TrendingDown } from 'lucide-react';
 import { useExpenses } from '../../hooks/useExpenses';
+import { useOrders } from '../../hooks/useOrders';
 import type { Expense } from '../../types';
 import { Modal } from '../ui/Modal';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
@@ -14,6 +15,7 @@ const EMPTY_FORM = { description: '', category: CATEGORIES[0], amount: '', expen
 
 export const Egresos: React.FC = () => {
   const { expenses, loading, addExpense, updateExpense, deleteExpense } = useExpenses();
+  const { orders } = useOrders({ all: true });
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
@@ -31,6 +33,10 @@ export const Egresos: React.FC = () => {
 
   const totalThisMonth = expenses.filter((e) => new Date(e.expense_date) >= monthStart).reduce((sum, e) => sum + e.amount, 0);
   const totalAll = expenses.reduce((sum, e) => sum + e.amount, 0);
+  const incomeThisMonth = orders
+    .filter((o) => o.status === 'paid' && new Date(o.created_at) >= monthStart)
+    .reduce((sum, o) => sum + o.total, 0);
+  const profitThisMonth = incomeThisMonth - totalThisMonth;
 
   const openNew = () => {
     setEditingExpense(null);
@@ -93,10 +99,24 @@ export const Egresos: React.FC = () => {
         </button>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md items-stretch">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch">
+        <article className="bg-surface border border-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-1">
+          <span className="font-label text-label-sm text-on-surface-variant">Ingresos de este mes</span>
+          <span className="font-headline text-headline-lg text-on-surface tabular-nums">$ {incomeThisMonth.toLocaleString('es-AR')}</span>
+        </article>
         <article className="bg-surface border border-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-1">
           <span className="font-label text-label-sm text-on-surface-variant">Egresos de este mes</span>
           <span className="font-headline text-headline-lg text-error tabular-nums">$ {totalThisMonth.toLocaleString('es-AR')}</span>
+        </article>
+        <article
+          className={`rounded-md p-gutter-md flex flex-col justify-between gap-1 border ${
+            profitThisMonth >= 0 ? 'bg-success-container border-success-container' : 'bg-error-container border-error-container'
+          }`}
+        >
+          <span className={`font-label text-label-sm ${profitThisMonth >= 0 ? 'text-on-success-container' : 'text-on-error-container'}`}>Rentabilidad del mes</span>
+          <span className={`inline-flex items-center gap-1.5 font-headline text-headline-lg tabular-nums ${profitThisMonth >= 0 ? 'text-on-success-container' : 'text-on-error-container'}`}>
+            {profitThisMonth >= 0 ? <TrendingUp className="w-5 h-5" /> : <TrendingDown className="w-5 h-5" />}$ {profitThisMonth.toLocaleString('es-AR')}
+          </span>
         </article>
         <article className="bg-surface border border-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-1">
           <span className="font-label text-label-sm text-on-surface-variant">Egresos totales registrados</span>
