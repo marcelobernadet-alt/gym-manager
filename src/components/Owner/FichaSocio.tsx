@@ -1,9 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, Pencil, Banknote } from 'lucide-react';
+import { ArrowLeft, Pencil, Banknote, Repeat } from 'lucide-react';
 import { useMembers, latestMembership, dueStatus } from '../../hooks/useMembers';
 import { useOrders } from '../../hooks/useOrders';
+import { usePlans } from '../../hooks/usePlans';
 import { supabase } from '../../lib/supabase';
 import { Modal } from '../ui/Modal';
+
+const planLabel = (plan: { name: string; session_count: number | null }) =>
+  plan.session_count != null ? `${plan.name} (bono de ${plan.session_count})` : plan.name;
+
+const toDateStr = (d: Date) => d.toISOString().slice(0, 10);
 
 const PAYMENT_LABEL: Record<string, string> = {
   mercadopago_qr: 'Mercado Pago QR',
@@ -18,13 +24,18 @@ export const FichaSocio: React.FC<{
   onBack: () => void;
   onChargeMembership: (memberLabel: string, memberId: string, membershipId: string, planName: string, price: number) => void;
 }> = ({ memberId, onBack, onChargeMembership }) => {
-  const { members, updateMember } = useMembers();
+  const { members, updateMember, addMembership, updateMembership } = useMembers();
+  const { plans } = usePlans();
   const { orders } = useOrders({ clientId: memberId, all: false });
   const member = members.find((m) => m.id === memberId);
   const membership = member ? latestMembership(member) : undefined;
   const status = dueStatus(membership);
 
   const [editing, setEditing] = useState(false);
+  const [changingPlan, setChangingPlan] = useState(false);
+  const [selectedPlanId, setSelectedPlanId] = useState('');
+  const [planSaving, setPlanSaving] = useState(false);
+  const [planError, setPlanError] = useState<string | null>(null);
   const [form, setForm] = useState({
     full_name: '',
     dni: '',
@@ -76,6 +87,44 @@ export const FichaSocio: React.FC<{
   }
 
   const initials = (member.full_name || member.email).charAt(0).toUpperCase();
+
+  const openChangePlan = () => {
+    setSelectedPlanId(membership?.plan_id ?? '');
+    setPlanError(null);
+    setChangingPlan(true);
+  };
+
+  const handleChangePlan = async () => {
+    const plan = plans.find((p) => p.id === selectedPlanId);
+    if (!plan) {
+      setPlanError('Elegí un plan.');
+      return;
+    }
+    setPlanSaving(true);
+    setPlanError(null);
+    try {
+      const endDate = toDateStr(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000));
+      const planFields = {
+        plan_id: plan.id,
+        plan_name: plan.name,
+        price: plan.price,
+        status: 'active' as const,
+        end_date: endDate,
+        sessions_remaining: plan.session_count,
+        low_sessions_notified_at: null
+      };
+      if (membership) {
+        await updateMembership(membership.id, planFields);
+      } else {
+        await addMembership(member.id, { ...planFields, start_date: toDateStr(new Date()) });
+      }
+      setChangingPlan(false);
+    } catch {
+      setPlanError('No se pudo cambiar el plan.');
+    } finally {
+      setPlanSaving(false);
+    }
+  };
 
   const handleSave = async () => {
     setSaving(true);
@@ -129,6 +178,12 @@ export const FichaSocio: React.FC<{
             className="inline-flex items-center gap-1.5 px-gutter-md py-2.5 rounded bg-surface border border-outline-variant text-on-surface font-label text-label-lg hover:bg-surface-container-low"
           >
             <Pencil className="w-[18px] h-[18px]" /> Editar datos
+          </button>
+          <button
+            onClick={openChangePlan}
+            className="inline-flex items-center gap-1.5 px-gutter-md py-2.5 rounded bg-surface border border-outline-variant text-on-surface font-label text-label-lg hover:bg-surface-container-low"
+          >
+            <Repeat className="w-[18px] h-[18px]" /> Cambiar plan
           </button>
           {membership && (
             <button
@@ -359,6 +414,34 @@ export const FichaSocio: React.FC<{
         >
           {saving ? 'Guardando...' : 'Guardar cambios'}
         </button>
+      </Modal>
+
+      <Modal open={changingPlan} onClose={() => setChangingPlan(false)} title="Cambiar plan" maxWidth="max-w-md">
+        <div className="flex flex-col gap-gutter-md">
+          <label className="flex flex-col gap-1.5">
+            <span className="font-label text-label-sm text-on-surface-variant">Plan</span>
+            <select
+              value={selectedPlanId}
+              onChange={(e) => setSelectedPlanId(e.target.value)}
+              className="w-full rounded bg-surface border border-outline-variant px-3 py-2 font-body text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
+            >
+              <option value="">Seleccioná un plan</option>
+              {plans.map((plan) => (
+                <option key={plan.id} value={plan.id}>
+                  {planLabel(plan)} — $ {plan.price.toLocaleString('es-AR')}
+                </option>
+              ))}
+            </select>
+          </label>
+          {planError && <p className="font-body text-body-sm text-error">{planError}</p>}
+          <button
+            onClick={handleChangePlan}
+            disabled={planSaving}
+            className="w-full py-2.5 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-container disabled:opacity-60"
+          >
+            {planSaving ? 'Guardando...' : 'Guardar plan'}
+          </button>
+        </div>
       </Modal>
     </div>
   );
