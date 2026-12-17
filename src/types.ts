@@ -173,3 +173,15 @@ export interface CommunityPost {
   created_at: string;
   profiles?: Profile;
 }
+
+// Pago mensual del gimnasio (alquiler, sueldos, servicios, etc.), cargado a mano por el dueño.
+export interface Expense {
+  id: string;
+  description: string;
+  category: string | null;
+  amount: number;
+  expense_date: string;
+  notes: string | null;
+  created_by: string | null;
+  created_at: string;
+}
